@@ -9,6 +9,7 @@
  */
 import { playPluckedString } from './pluckedString';
 import { installTangSongSpace } from './tangsongSpace';
+import { tangsongHeroVoice } from './tangsongVoice';
 
 export interface SynthOscOpts {
   w?: string;
@@ -427,11 +428,6 @@ function playWoodblock(p: SynthPatchLike, t: number, vel: number, hi = true): vo
   p.osc({ f: f * 1.62, t, a: 0.001, d: 0.025, g: 0.12 * vel });
 }
 
-function playSnareRoll(p: SynthPatchLike, t: number, vel: number): void {
-  p.noise({ k: 'pink', flt: 'bandpass', fc: 1950, q: 0.75, t, a: 0.001, d: 0.14, g: 0.34 * vel });
-  p.osc({ w: 'triangle', f: 196, f1: 138, ft: 0.05, t, a: 0.001, d: 0.075, g: 0.24 * vel });
-}
-
 function playGongCrash(p: SynthPatchLike, t: number, vel: number, dur = 2.4): void {
   p.ring(88, [1, 1.38, 1.91, 2.57, 3.31], { t, a: 0.015, d: dur, g: 0.17 * vel });
   p.noise({ k: 'pink', flt: 'bandpass', fc: 1100, fc1: 320, q: 0.7, t, a: 0.02, d: dur * 0.85, g: 0.26 * vel });
@@ -830,6 +826,7 @@ export function attachTangSongSfx(
 ): void {
   if (!mixer || mixer.__tsSfxAttached || !mixer.ctx) return;
   mixer.__tsSfxAttached = true;
+  tangsongHeroVoice.attachMixer(mixer);
 
   const patchedKeys = new Set<string>();
   let uiStep = 0;
@@ -1472,26 +1469,22 @@ export function attachTangSongSfx(
       playPentatonicPhrase(p, [74, 79, 86], 0.06, 0.5, 0.72, 'bianzhong');
     });
 
-    // ── 战局礼乐播报全系 (zS)：建鼓 × 编钟 × 古筝五声华彩 ──
+    // ── 战局礼乐播报全系 (zS)：克制单鼓托底 × 编钟，阉割廉价合成号角与军鼓 ──
     patch('ann_match_start', (p) => {
-      // 让位给开局「起」动机（0~0.41s 古筝五声上行刮奏），在落宫那一拍以沉稳建鼓与轻远锣托底
-      playWarDrum(p, 0.41, 0.62, 0.82);
-      playGongCrash(p, 0.42, 0.36, 1.5);
+      playWarDrum(p, 0.12, 0.42, 0.82);
+      playGongCrash(p, 0.14, 0.24, 1.2);
     });
     patch('ann_minions_spawn', (p) => {
-      playWarDrum(p, 0, 0.72, 0.9);
-      playTangHorn(p, midi(62), 0.04, 0.45, 0.68);
-      playSnareRoll(p, 0.12, 0.55);
+      // 去掉廉价合成小号/军鼓，以一记沉稳深建鼓托底搭配「全军出击！」真人级配音
+      playWarDrum(p, 0, 0.38, 0.85);
     });
     patch('ann_super_minions', (p) => {
-      playWarDrum(p, 0, 0.85, 0.8);
-      playTangHorn(p, midi(69), 0.04, 0.55, 0.78);
-      playGongCrash(p, 0.08, 0.55, 0.85);
+      playWarDrum(p, 0, 0.65, 0.82);
+      playGongCrash(p, 0.06, 0.42, 0.85);
     });
     patch('ann_epic_spawn', (p) => {
-      playGongCrash(p, 0, 0.78, 1.4);
-      playWarDrum(p, 0.06, 0.82, 0.68);
-      playTangHorn(p, midi(50), 0.08, 0.72, 0.75);
+      playGongCrash(p, 0, 0.65, 1.35);
+      playWarDrum(p, 0.05, 0.68, 0.66);
     });
     patch('ann_epic_slain', (p) => {
       playGongCrash(p, 0, 0.85, 1.4);
@@ -1597,57 +1590,41 @@ export function attachTangSongSfx(
       playGuqin(p, midi(62), 0.6, 1.8, 0.7);
       playBianzhong(p, midi(62), 0.6, 1.6, 0.46);
     });
-    // 隐草（0ms 即时温润轻拂草叶拟音）：去除尖锐高频白噪、降低约 7dB，柔顺贴耳不突兀
-    cue(CUE_KEYS['stealth-in'], { len: 0.34, gap: 0.3, loud: -21, rev: 0.04 }, (p) => {
-      // 0) t=0 柔顺拨草主声（零延迟起音，中频粉噪温润过渡）
+    // 隐草（超柔弱「哈气 / 轻呼」质感）：零高频脆响、慢起柔落、低增益（经 gain: 0.24 走 sfxBus）
+    cue(CUE_KEYS['stealth-in'], { bus: 'sfx', len: 0.36, gap: 0.34, rev: 0.06 }, (p) => {
+      p.noise({
+        k: 'pink',
+        flt: 'lowpass',
+        fc: 520,
+        fc1: 280,
+        fct: 0.26,
+        t: 0,
+        a: 0.06,
+        h: 0.05,
+        d: 0.24,
+        g: 0.24,
+      });
       p.noise({
         k: 'pink',
         flt: 'bandpass',
-        fc: 1350,
-        fc1: 620,
-        fct: 0.14,
-        q: 0.8,
-        t: 0,
-        a: 0.014,
-        h: 0.03,
-        d: 0.14,
-        g: 0.28,
+        fc: 760,
+        fc1: 480,
+        fct: 0.24,
+        q: 0.52,
+        t: 0.015,
+        a: 0.07,
+        h: 0.04,
+        d: 0.22,
+        g: 0.14,
       });
-      // 1) 轻柔错落草叶微拂
-      p.scatter(3, 0.02, 0.09, (t, idx) => {
-        const fc = 1500 + (idx % 2) * 260;
-        p.noise({
-          k: 'pink',
-          flt: 'bandpass',
-          fc,
-          fc1: 720,
-          fct: 0.06,
-          q: 0.9,
-          t,
-          a: 0.01,
-          d: 0.065,
-          g: 0.16,
-        });
-      });
-      // 2) 低沉草根大地厚实基底
       p.noise({
         k: 'brown',
         flt: 'lowpass',
-        fc: 420,
-        t: 0.005,
-        a: 0.015,
-        d: 0.16,
-        g: 0.24,
-      });
-      // 3) 蹲稳后轻柔余韵
-      p.noise({
-        k: 'pink',
-        flt: 'lowpass',
-        fc: 1150,
-        t: 0.09,
-        a: 0.018,
-        d: 0.13,
-        g: 0.14,
+        fc: 210,
+        t: 0,
+        a: 0.05,
+        d: 0.24,
+        g: 0.15,
       });
     });
     // 硬控爆发（击飞 / 眩晕 / 击退 / 聚拢）：沉稳建鼓低频重砸 + 编钟清脆震音，加强打击确认感
@@ -1750,7 +1727,8 @@ export function playTangSongCue(cue: TangSongCue): void {
   if (!mixer?.ctx || mixer.ctx.state !== 'running') return;
   if (typeof document !== 'undefined' && document.hidden) return;
   try {
-    if (!mixer.play(CUE_KEYS[cue])) return;
+    const opts = cue === 'stealth-in' ? { gain: 0.24 } : undefined;
+    if (!mixer.play(CUE_KEYS[cue], opts)) return;
     if (cue !== 'seal-small' && cue !== 'stealth-in') mixer.duck?.(0.5, 0.8);
   } catch {
     // 听觉落款不是必需品：出错就不响

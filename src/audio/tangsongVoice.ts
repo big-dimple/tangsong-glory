@@ -1,6 +1,9 @@
+import type { AudioMixerLike } from './tangsongAudio';
 import { HEROES, type HeroId } from '../config/heroes';
 
 export type HeroVoiceContext = 'select' | 'ult' | 'kill';
+export type AnnounceVoiceKey = 'minions_spawn';
+export type VoicePlaybackMode = 'webaudio' | 'html-audio' | 'speech-fallback';
 
 export interface HeroVoiceProfile {
   gender: 'male' | 'female';
@@ -70,11 +73,15 @@ export interface SpeakHeroVoiceOpts {
 
 export interface HeroVoiceDebugSnapshot {
   lastHeroId: string | null;
-  lastContext: HeroVoiceContext | null;
+  lastContext: HeroVoiceContext | AnnounceVoiceKey | null;
   lastLine: string | null;
   lastPitch: number | null;
   lastRate: number | null;
   lastVoiceName: string | null;
+  playbackMode: VoicePlaybackMode | null;
+  lastClipUrl: string | null;
+  loadedClipsCount: number;
+  playedAudioCount: number;
   spokenCount: number;
   suppressedByAnnouncerCount: number;
   cooldownSkippedCount: number;
@@ -82,16 +89,20 @@ export interface HeroVoiceDebugSnapshot {
   announcerBusy: boolean;
 }
 
+const VOICE_ASSET_BASE = '/assets/audio/voice';
 const MALE_VOICE_RE = /Yunxi|Yunjian|Yunyang|Yunze|Kangkang|Sinji|Male|男/i;
-const FEMALE_VOICE_RE = /Xiaoxiao|Xiaoyi|Xiaoxuan|Huihui|Yaoyao|Tingting|Meijia|Lili|Female|女|Google 普通话/i;
+const FEMALE_VOICE_RE = /Xiaoxiao|Xiaoyi|Xiaoxuan|Huihui|Yaoyao|Tingting|Meijia|Lili|Female|女/i;
 const ZH_CN_RE = /^zh[-_]cn/i;
 const ZH_ANY_RE = /^zh([-_]|$)/i;
 
+/** 本地 speechSynthesis 兜底时优先选择本机 localService 中文音源，避免中国大陆网络下选中云端被墙语音而静默。 */
 function pickChineseVoice(voices: readonly SpeechSynthesisVoice[], gender: 'male' | 'female'): SpeechSynthesisVoice | null {
   const zhVoices = voices.filter((v) => ZH_ANY_RE.test(v.lang || ''));
   if (zhVoices.length === 0) return null;
   const cnVoices = zhVoices.filter((v) => ZH_CN_RE.test(v.lang || ''));
-  const pool = cnVoices.length > 0 ? cnVoices : zhVoices;
+  const basePool = cnVoices.length > 0 ? cnVoices : zhVoices;
+  const localPool = basePool.filter((v) => v.localService !== false);
+  const pool = localPool.length > 0 ? localPool : basePool;
   const genderRe = gender === 'male' ? MALE_VOICE_RE : FEMALE_VOICE_RE;
   return pool.find((v) => genderRe.test(v.name || '')) ?? pool[0] ?? null;
 }
@@ -123,10 +134,18 @@ function createVoiceWaveIcon(): SVGSVGElement {
 
 class TangSongHeroVoiceManager {
   private volume = 0.72;
+  private mixer: AudioMixerLike | null = null;
   private voices: SpeechSynthesisVoice[] = [];
+  private bufferCache = new Map<string, AudioBuffer>();
+  private inflightLoads = new Map<string, Promise<AudioBuffer | null>>();
+  private activeSource: AudioBufferSourceNode | null = null;
+  private activeHtmlAudio: HTMLAudioElement | null = null;
+  private playSerial = 0;
+
   private announcerBusyUntil = 0;
   private heroSpeechActive = false;
   private pendingTimer = 0;
+  private fallbackTimer = 0;
   private captionTimer = 0;
   private activeCaption: HTMLElement | null = null;
   private lineIndices = new Map<string, number>();
@@ -140,13 +159,16 @@ class TangSongHeroVoiceManager {
     kill: -Infinity,
   };
 
-  private debugState: Omit<HeroVoiceDebugSnapshot, 'volume' | 'announcerBusy'> = {
+  private debugState: Omit<HeroVoiceDebugSnapshot, 'volume' | 'announcerBusy' | 'loadedClipsCount'> = {
     lastHeroId: null,
     lastContext: null,
     lastLine: null,
     lastPitch: null,
     lastRate: null,
     lastVoiceName: null,
+    playbackMode: null,
+    lastClipUrl: null,
+    playedAudioCount: 0,
     spokenCount: 0,
     suppressedByAnnouncerCount: 0,
     cooldownSkippedCount: 0,
@@ -173,6 +195,14 @@ class TangSongHeroVoiceManager {
     }
   };
 
+  attachMixer(mixer: AudioMixerLike): void {
+    if (this.mixer !== mixer) {
+      this.mixer = mixer;
+      this.bufferCache.clear();
+      this.inflightLoads.clear();
+    }
+  }
+
   setVolume(v: number): void {
     this.volume = Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0.72));
   }
@@ -185,11 +215,39 @@ class TangSongHeroVoiceManager {
     this.clearCaption();
   }
 
+  private stopActiveAudio(): void {
+    if (this.activeSource) {
+      try {
+        this.activeSource.onended = null;
+        this.activeSource.stop();
+        this.activeSource.disconnect();
+      } catch {
+        // ignore
+      }
+      this.activeSource = null;
+    }
+    if (this.activeHtmlAudio) {
+      try {
+        this.activeHtmlAudio.pause();
+        this.activeHtmlAudio.src = '';
+      } catch {
+        // ignore
+      }
+      this.activeHtmlAudio = null;
+    }
+  }
+
   private clearPendingSpeech(): void {
+    this.playSerial += 1;
     if (this.pendingTimer && typeof window !== 'undefined') {
       window.clearTimeout(this.pendingTimer);
       this.pendingTimer = 0;
     }
+    if (this.fallbackTimer && typeof window !== 'undefined') {
+      window.clearTimeout(this.fallbackTimer);
+      this.fallbackTimer = 0;
+    }
+    this.stopActiveAudio();
     if (this.heroSpeechActive) {
       this.heroSpeechActive = false;
       try {
@@ -216,6 +274,160 @@ class TangSongHeroVoiceManager {
   stop(): void {
     this.clearPendingSpeech();
     this.clearCaption();
+  }
+
+  private loadClipBuffer(url: string): Promise<AudioBuffer | null> {
+    const cached = this.bufferCache.get(url);
+    if (cached) return Promise.resolve(cached);
+
+    const pending = this.inflightLoads.get(url);
+    if (pending) return pending;
+
+    const ctx = this.mixer?.ctx;
+    if (!ctx || typeof fetch !== 'function') return Promise.resolve(null);
+
+    const promise = fetch(url)
+      .then((res) => (res.ok ? res.arrayBuffer() : null))
+      .then((buf) => (buf ? ctx.decodeAudioData(buf) : null))
+      .then((decoded) => {
+        this.inflightLoads.delete(url);
+        if (decoded) this.bufferCache.set(url, decoded);
+        return decoded;
+      })
+      .catch(() => {
+        this.inflightLoads.delete(url);
+        return null;
+      });
+
+    this.inflightLoads.set(url, promise);
+    return promise;
+  }
+
+  preloadHero(heroId: string): void {
+    const id = (heroId in HERO_VOICE_PROFILES ? heroId : 'sushi') as HeroId;
+    if (!this.mixer?.ctx) return;
+    const urls = [`${VOICE_ASSET_BASE}/ann-minions-spawn.mp3`];
+    for (const ctxKey of ['select', 'ult', 'kill'] as const) {
+      const len = HERO_VOICE_PROFILES[id][ctxKey].length;
+      for (let i = 0; i < len; i++) {
+        urls.push(`${VOICE_ASSET_BASE}/${id}-${ctxKey}-${i}.mp3`);
+      }
+    }
+    for (const u of urls) {
+      void this.loadClipBuffer(u);
+    }
+  }
+
+  private speakFallbackTts(line: string, gender: 'male' | 'female', pitch: number, rate: number): void {
+    if (typeof window === 'undefined') return;
+    const synth = window.speechSynthesis;
+    const Utterance = window.SpeechSynthesisUtterance;
+    if (!synth || !Utterance) return;
+
+    if (this.voices.length === 0) this.refreshVoices();
+    const chosenVoice = pickChineseVoice(this.voices, gender);
+    this.debugState.lastVoiceName = chosenVoice?.name ?? null;
+    this.debugState.playbackMode = 'speech-fallback';
+
+    const dispatch = () => {
+      this.fallbackTimer = 0;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      try {
+        synth.resume?.();
+        const utt = new Utterance(line);
+        utt.lang = chosenVoice?.lang || 'zh-CN';
+        if (chosenVoice) utt.voice = chosenVoice;
+        utt.pitch = pitch;
+        utt.rate = rate;
+        utt.volume = this.volume;
+        utt.onend = () => {
+          this.heroSpeechActive = false;
+        };
+        utt.onerror = () => {
+          this.heroSpeechActive = false;
+        };
+        this.heroSpeechActive = true;
+        synth.speak(utt);
+      } catch {
+        this.heroSpeechActive = false;
+      }
+    };
+
+    // 避开 Chromium cancel() + speak() 同帧吞音 bug
+    this.fallbackTimer = window.setTimeout(dispatch, 24);
+  }
+
+  private async playClip(
+    clipUrl: string,
+    fallbackLine: string,
+    profile: { gender: 'male' | 'female'; pitch: number; rate: number },
+    serial: number,
+  ): Promise<void> {
+    this.debugState.lastClipUrl = clipUrl;
+    const mixer = this.mixer;
+
+    if (mixer?.ctx) {
+      if (mixer.ctx.state === 'suspended') {
+        void mixer.ctx.resume().catch(() => {});
+      }
+      const buffer = await this.loadClipBuffer(clipUrl);
+      if (serial !== this.playSerial || (typeof document !== 'undefined' && document.hidden)) return;
+      if (buffer && mixer.ctx && mixer.ctx.state !== 'closed') {
+        try {
+          this.stopActiveAudio();
+          const src = mixer.ctx.createBufferSource();
+          src.buffer = buffer;
+
+          const gain = mixer.ctx.createGain();
+          gain.gain.value = Math.min(1.25, this.volume * 1.15);
+
+          src.connect(gain);
+          gain.connect(mixer.sfxBus);
+          if (mixer.sfxRev) {
+            const send = mixer.ctx.createGain();
+            send.gain.value = 0.12;
+            gain.connect(send);
+            send.connect(mixer.sfxRev);
+          }
+
+          mixer.duck?.(0.62, Math.min(2.4, Math.max(0.6, buffer.duration)));
+          src.onended = () => {
+            if (this.activeSource === src) this.activeSource = null;
+          };
+          this.activeSource = src;
+          src.start(mixer.ctx.currentTime + 0.005);
+
+          this.debugState.playbackMode = 'webaudio';
+          this.debugState.lastVoiceName = 'neural-mp3';
+          this.debugState.playedAudioCount += 1;
+          return;
+        } catch {
+          // fall through to HTMLAudio / TTS fallback
+        }
+      }
+    }
+
+    if (typeof window !== 'undefined' && typeof Audio !== 'undefined') {
+      try {
+        this.stopActiveAudio();
+        const audioEl = new Audio(clipUrl);
+        audioEl.volume = Math.max(0, Math.min(1, this.volume * 1.05));
+        this.activeHtmlAudio = audioEl;
+        this.debugState.playbackMode = 'html-audio';
+        this.debugState.lastVoiceName = 'neural-mp3';
+        this.debugState.playedAudioCount += 1;
+        await audioEl.play();
+        return;
+      } catch {
+        if (this.activeHtmlAudio) {
+          this.activeHtmlAudio = null;
+        }
+      }
+    }
+
+    if (serial === this.playSerial) {
+      this.speakFallbackTts(fallbackLine, profile.gender, profile.pitch, profile.rate);
+    }
   }
 
   private showCaption(host: HTMLElement | null | undefined, heroId: HeroId, line: string): void {
@@ -251,6 +463,32 @@ class TangSongHeroVoiceManager {
     }, 2800);
   }
 
+  speakAnnounce(key: AnnounceVoiceKey): boolean {
+    if (key !== 'minions_spawn') return false;
+    if (typeof document !== 'undefined' && document.hidden) return false;
+    if (this.volume <= 0.01) return false;
+
+    const now = performance.now();
+    this.announcerBusyUntil = Math.max(this.announcerBusyUntil, now + 2200);
+    this.clearPendingSpeech();
+    const serial = this.playSerial;
+
+    this.debugState.lastHeroId = 'announcer';
+    this.debugState.lastContext = 'minions_spawn';
+    this.debugState.lastLine = '全军出击！';
+    this.debugState.lastPitch = 1;
+    this.debugState.lastRate = 1;
+    this.debugState.spokenCount += 1;
+
+    void this.playClip(
+      `${VOICE_ASSET_BASE}/ann-minions-spawn.mp3`,
+      '全军出击！',
+      { gender: 'male', pitch: 0.9, rate: 0.96 },
+      serial,
+    );
+    return true;
+  }
+
   speak(heroId: string, context: HeroVoiceContext, opts: SpeakHeroVoiceOpts = {}): boolean {
     const id = (heroId in HERO_VOICE_PROFILES ? heroId : 'sushi') as HeroId;
     const profile = HERO_VOICE_PROFILES[id];
@@ -261,7 +499,6 @@ class TangSongHeroVoiceManager {
 
     const now = performance.now();
 
-    // 战局中严格礼让系统英文/全局高燃播报（永不打断或抢占播报）
     if (context !== 'select' && now < this.announcerBusyUntil) {
       this.debugState.suppressedByAnnouncerCount += 1;
       return false;
@@ -290,7 +527,8 @@ class TangSongHeroVoiceManager {
     if (!lines.length) return false;
     const key = `${id}:${context}`;
     const idx = this.lineIndices.get(key) ?? 0;
-    const line = lines[idx % lines.length];
+    const variantIdx = idx % lines.length;
+    const line = lines[variantIdx];
     this.lineIndices.set(key, idx + 1);
 
     if (context === 'select') {
@@ -301,53 +539,28 @@ class TangSongHeroVoiceManager {
       this.lastBattleAt = now;
     }
 
-    // 仅清理本模块此前挂起的英雄语音，绝不误伤系统播报
     this.clearPendingSpeech();
+    const serial = this.playSerial;
+    const clipUrl = `${VOICE_ASSET_BASE}/${id}-${context}-${variantIdx}.mp3`;
 
     const fire = () => {
       this.pendingTimer = 0;
+      if (serial !== this.playSerial) return;
       if (typeof document !== 'undefined' && document.hidden) return;
       if (context !== 'select' && performance.now() < this.announcerBusyUntil) {
         this.debugState.suppressedByAnnouncerCount += 1;
         return;
       }
 
-      if (this.voices.length === 0) this.refreshVoices();
-      const chosenVoice = pickChineseVoice(this.voices, profile.gender);
-
       this.debugState.lastHeroId = id;
       this.debugState.lastContext = context;
       this.debugState.lastLine = line;
       this.debugState.lastPitch = profile.pitch;
       this.debugState.lastRate = profile.rate;
-      this.debugState.lastVoiceName = chosenVoice?.name ?? null;
       this.debugState.spokenCount += 1;
 
       this.showCaption(opts.host, id, line);
-
-      if (typeof window === 'undefined') return;
-      const synth = window.speechSynthesis;
-      const Utterance = window.SpeechSynthesisUtterance;
-      if (!synth || !Utterance) return;
-
-      try {
-        const utt = new Utterance(line);
-        utt.lang = chosenVoice?.lang || 'zh-CN';
-        if (chosenVoice) utt.voice = chosenVoice;
-        utt.pitch = profile.pitch;
-        utt.rate = profile.rate;
-        utt.volume = this.volume;
-        utt.onend = () => {
-          this.heroSpeechActive = false;
-        };
-        utt.onerror = () => {
-          this.heroSpeechActive = false;
-        };
-        this.heroSpeechActive = true;
-        synth.speak(utt);
-      } catch {
-        this.heroSpeechActive = false;
-      }
+      void this.playClip(clipUrl, line, profile, serial);
     };
 
     const delay = opts.delayMs ?? 0;
@@ -362,6 +575,7 @@ class TangSongHeroVoiceManager {
   getDebugSnapshot(): HeroVoiceDebugSnapshot {
     return {
       ...this.debugState,
+      loadedClipsCount: this.bufferCache.size,
       volume: this.volume,
       announcerBusy: performance.now() < this.announcerBusyUntil,
     };

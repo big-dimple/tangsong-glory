@@ -232,9 +232,13 @@ function handleHudEvents(events: HudEventLike[], hudCtx: HudCtxLike): void {
     'victory',
     'defeat',
   ]);
-  const hasAnnouncerVoice = events.some(
-    (ev) => ev.type === 'announce' && typeof ev.key === 'string' && ANNOUNCER_VOICE_KEYS.has(ev.key),
-  );
+  const hasMinionsSpawn = events.some((ev) => ev.type === 'announce' && ev.key === 'minions_spawn');
+  if (hasMinionsSpawn) {
+    tangsongHeroVoice.speakAnnounce('minions_spawn');
+  }
+  const hasAnnouncerVoice =
+    hasMinionsSpawn ||
+    events.some((ev) => ev.type === 'announce' && typeof ev.key === 'string' && ANNOUNCER_VOICE_KEYS.has(ev.key));
   let voiceSpoken = false;
   for (const ev of events) {
     if (ev.type === 'skillCast' && ev.slot === 'ult' && ev.unitId === hudCtx.me?.id) {
@@ -500,13 +504,14 @@ bootTangSongGlory({
       if (phase === 'result') stampResultSeal(playSealCue);
       if (phase === 'match') {
         beginEntryShot();
-        playTangSongCue('motif-qi');
       }
       if (phase === 'match') requestAnimationFrame(() => {
         const game = window.__moba as { phase?: string; state?: TeamState; hud?: { el?: HTMLElement } } | undefined;
         if (game?.phase === 'match' && game.state && game.hud?.el) {
           mountTeamCommands(game.hud.el, game.state);
           killSeal.attach(game.hud.el);
+          const me = game.state.heroes.find((h) => h.id === game.state?.playerId) as { heroId?: string } | undefined;
+          if (me?.heroId) tangsongHeroVoice.preloadHero(me.heroId);
         }
       });
     }
