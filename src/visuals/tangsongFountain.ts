@@ -77,6 +77,7 @@ export interface FountainHeroLike {
   stats: { maxHp: number; maxMana: number };
   pos: { x: number; y: number };
   visible: Record<number, boolean>;
+  buffs?: { id: string }[];
 }
 
 export interface FountainStateLike {
@@ -672,10 +673,11 @@ export function tickFountainPopups(
     if (!h.alive) continue;
     if (h.id !== state.playerId && h.team !== playerTeam && !h.visible[playerTeam]) continue;
     const base = bases[h.team];
-    if (!base) continue;
-    const dx = h.pos.x - base.fountain.x;
-    const dz = h.pos.y - base.fountain.y;
-    if (dx * dx + dz * dz > base.fountainRadius * base.fountainRadius) continue;
+    const inFountain =
+      !!base &&
+      (h.pos.x - base.fountain.x) ** 2 + (h.pos.y - base.fountain.y) ** 2 <= base.fountainRadius ** 2;
+    const hasDewHot = Array.isArray(h.buffs) && h.buffs.some((b) => b.id === 'ts_dew_heal');
+    if (!inFountain && !hasDewHot) continue;
 
     const needsHeal = h.hp < h.stats.maxHp * 0.995 || h.mana < h.stats.maxMana * 0.995;
     if (!needsHeal) continue;

@@ -2383,3 +2383,82 @@ body.ts-reduce-motion .ts-banner-en {
     font-size: clamp(19px, 6.8vw, 28px);
   }
 }
+
+/* ── 17. 英雄国风台词战吼浮标（选将 / 大招 / 击杀触发，非交互零遮挡） ── */
+.ts-voice-caption {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--hud-b, 6px) + var(--hud-lift, 0px) + 126px);
+  transform: translate3d(-50%, 0, 0);
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: min(84vw, 440px);
+  padding: 5px 14px 5px 11px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(16, 12, 10, 0.9), rgba(24, 18, 14, 0.82));
+  border: 1px solid rgba(235, 192, 112, 0.45);
+  border-left: 3px solid var(--ts-voice-color, #e6bc58);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.52), 0 0 12px rgba(235, 192, 112, 0.16);
+  color: #fff6e0;
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+  overflow: hidden;
+  animation: ts-voice-pop 2.8s cubic-bezier(0.18, 0.84, 0.28, 1) both;
+}
+.sf-select .ts-voice-caption {
+  bottom: 72px;
+  z-index: 12;
+}
+.ts-voice-caption__ico {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--ts-voice-color, #f0c868);
+}
+.ts-voice-caption__hero {
+  flex-shrink: 0;
+  font: 700 12px/1.2 var(--ts-font-serif);
+  color: var(--ts-voice-color, #f2cc72);
+  letter-spacing: 0.04em;
+}
+.ts-voice-caption__line {
+  font: 500 12.5px/1.25 var(--ts-font-ui);
+  color: #fdf4de;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+@keyframes ts-voice-pop {
+  0% { opacity: 0; transform: translate3d(-50%, 8px, 0) scale(0.95); }
+  8% { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1); }
+  86% { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1); }
+  100% { opacity: 0; transform: translate3d(-50%, -6px, 0) scale(0.98); }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  .ts-voice-caption {
+    bottom: calc(var(--hud-b, 4px) + var(--hud-lift, 0px) + 96px);
+    max-width: min(56vw, 360px);
+    padding: 4px 11px 4px 9px;
+  }
+  .sf-select .ts-voice-caption {
+    bottom: 6px;
+  }
+  .ts-voice-caption__hero,
+  .ts-voice-caption__line {
+    font-size: 11px;
+  }
+}
+@media (orientation: portrait) and (max-width: 520px) {
+  .ts-voice-caption {
+    bottom: calc(var(--hud-b, 6px) + var(--hud-lift, 0px) + var(--hud-sk, 54px) * 6.2 + 18px);
+    max-width: min(82vw, 330px);
+  }
+  .sf-select .ts-voice-caption {
+    bottom: 84px;
+  }
+}
+body.ts-reduce-motion .ts-voice-caption {
+  animation: none;
+}

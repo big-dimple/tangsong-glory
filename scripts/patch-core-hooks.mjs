@@ -121,6 +121,7 @@ const patches = [
   // K10 选将殿堂接入 5v5 实时点将席位带 + 锁定等候 + GPU slam 转场
   [
     'l.append(c,z("div","sf-select__main",f,m,y,_));function k(q){const et=Ml.indexOf(e);M(Ml[(et+q+Ml.length)%Ml.length])}function M(q){if(q!==e){e=q,i="s1",E(!0);try{a?.setHero(q)}catch{}n.onChange?.({heroId:e,difficulty:s})}}function S(){o||(o=!0,g.disabled=!0,n.onConfirm({heroId:e,difficulty:s}))}',
+    'l.append(c,z("div","sf-select__main",f,m,y,_));const _draft=tsConfig.mountDraftBar?.(l,e,q=>t.portrait(q,"avatar"));function k(q){const et=Ml.indexOf(e);M(Ml[(et+q+Ml.length)%Ml.length])}function M(q){if(q!==e){e=q,i="s1",E(!0);_draft?.updateHero(q);tsConfig.heroVoice?.speak?.(q,"select",{host:l});try{a?.setHero(q)}catch{}n.onChange?.({heroId:e,difficulty:s})}}function S(){if(o)return;o=!0,g.disabled=!0;tsConfig.heroVoice?.speak?.(e,"select",{host:l,forceLock:!0});const go=()=>{tsConfig.onBeforeSelectConfirm?.(e);n.onConfirm({heroId:e,difficulty:s})};if(_draft){_draft.lockPlayerAndFinish(()=>go(),snd=>t.audio.ui(snd))}else go()}',
     'l.append(c,z("div","sf-select__main",f,m,y,_));const _draft=tsConfig.mountDraftBar?.(l,e,q=>t.portrait(q,"avatar"));function k(q){const et=Ml.indexOf(e);M(Ml[(et+q+Ml.length)%Ml.length])}function M(q){if(q!==e){e=q,i="s1",E(!0);_draft?.updateHero(q);try{a?.setHero(q)}catch{}n.onChange?.({heroId:e,difficulty:s})}}function S(){if(o)return;o=!0,g.disabled=!0;const go=()=>{tsConfig.onBeforeSelectConfirm?.(e);n.onConfirm({heroId:e,difficulty:s})};if(_draft){_draft.lockPlayerAndFinish(()=>go(),snd=>t.audio.ui(snd))}else go()}',
     'l.append(c,z("div","sf-select__main",f,m,y,_));const _draft=tsConfig.mountDraftBar?.(l,e,q=>t.portrait(q,"avatar"));function k(q){const et=Ml.indexOf(e);M(Ml[(et+q+Ml.length)%Ml.length])}function M(q){if(q!==e){e=q,i="s1",E(!0);_draft?.updateHero(q);try{a?.setHero(q)}catch{}n.onChange?.({heroId:e,difficulty:s})}}function S(){if(o)return;o=!0,g.disabled=!0;const go=()=>{tsConfig.onBeforeSelectConfirm?.(e);n.onConfirm({heroId:e,difficulty:s})};if(_draft){_draft.lockPlayerAndFinish(()=>go(),t.audio.ui)}else go()}',
   ],
@@ -498,10 +499,12 @@ const patches = [
   ],
   [
     'case"levelUp":{if(this.hidden(s.unit(o.unitId),a))break;const r=this.spawn(o.unitId,s,0,0,Al.gold,"",1,1,!1);r&&(r.sprite=this.text.get(`升级 Lv.${o.level}`,17,"#ffe58a","rgba(60,34,0,0.95)",800),r.life=1.5,r.oy-=34);break}}}',
+    'case"levelUp":{if(this.hidden(s.unit(o.unitId),a))break;const r=this.spawn(o.unitId,s,0,0,Al.gold,"",1,1,!1);r&&(r.sprite=this.text.get(`升级 Lv.${o.level}`,17,"#ffe58a","rgba(60,34,0,0.95)",800),r.life=1.5,r.oy-=34);break}case"fx":{if((o.key==="cc_impact"||o.key==="skill_spectacle")&&o.cc&&o.targetId!==void 0){const _u=s.unit(o.targetId);if(_u&&!this.hidden(_u,a)){const _cp=tsConfig.impact?.getCcPopup?.(o.cc);if(_cp){const _r=this.spawn(o.targetId,s,o.pos?.x??0,o.pos?.y??0,Al.gold,"",1.08,1,!1);_r&&(_r.sprite=this.text.get(_cp.text,_cp.size,_cp.color,_cp.stroke,900),_r.life=1.15,_r.oy-=46)}}}else if(o.key==="dew_pickup"&&o.unitId!==void 0){const _du=s.unit(o.unitId);if(_du&&!this.hidden(_du,a)){const _dr=this.spawn(o.unitId,s,o.pos?.x??0,o.pos?.y??0,4,"",1.05,1,!1);_dr&&(_dr.sprite=this.text.get(o.stolen?"抢夺甘露！":"甘露回春",16,"#68ffb5","rgba(6,44,24,0.95)",900),_dr.life=1.1,_dr.oy-=42)}}break}}}',
     'case"levelUp":{if(this.hidden(s.unit(o.unitId),a))break;const r=this.spawn(o.unitId,s,0,0,Al.gold,"",1,1,!1);r&&(r.sprite=this.text.get(`升级 Lv.${o.level}`,17,"#ffe58a","rgba(60,34,0,0.95)",800),r.life=1.5,r.oy-=34);break}case"fx":{if((o.key==="cc_impact"||o.key==="skill_spectacle")&&o.cc&&o.targetId!==void 0){const _u=s.unit(o.targetId);if(_u&&!this.hidden(_u,a)){const _cp=tsConfig.impact?.getCcPopup?.(o.cc);if(_cp){const _r=this.spawn(o.targetId,s,o.pos?.x??0,o.pos?.y??0,Al.gold,"",1.08,1,!1);_r&&(_r.sprite=this.text.get(_cp.text,_cp.size,_cp.color,_cp.stroke,900),_r.life=1.15,_r.oy-=46)}}}break}}}',
   ],
   [
     'x=y=>{const v=$D[y.key];v&&v(t,y,o)}',
+    'x=y=>{if(y.key==="dew_pickup"){tsConfig.dew?.playPickupVfx?.(t,y,o,{qo,bn,Lr,Ni,H0,U0,jo,vs,Lt,Mt,Xt,Ft,oe,qe,sn,$n});return}if(y.key==="cc_impact"||y.key==="skill_spectacle"){tsConfig.impact?.playImpactFx?.(t,y,o,{qo,bn,Lr,Ni,H0,U0,jo,vs,Lt,Mt,Xt,Ft,oe,qe,sn,$n});return}if(y.key==="petrify_hit"){tsConfig.skillsEx?.playPetrifyCast?.(t,y.pos?.x??0,y.pos?.y??0,{Lt,Mt,Xt,Ft,oe,qe,sn,$n,bn,vs});return}if(y.key==="ink_seal"){tsConfig.skillsEx?.playInkSealCast?.(t,y.pos?.x??0,y.pos?.y??0,{Lt,Mt,Xt,Ft,oe,qe,sn,$n,bn,vs});return}if(y.key==="petrify_break"){tsConfig.skillsEx?.playPetrifyBreak?.(t,y,{Lt,Mt,Xt,Ft,oe,qe,sn,$n,bn,vs});return}if(y.key==="ink_break"){tsConfig.skillsEx?.playInkSealBreak?.(t,y,{Lt,Mt,Xt,Ft,oe,qe,sn,$n,bn,vs});return}const v=$D[y.key];v&&v(t,y,o)}',
     'x=y=>{if(y.key==="cc_impact"||y.key==="skill_spectacle"){tsConfig.impact?.playImpactFx?.(t,y,o,{qo,bn,Lr,Ni,H0,U0,jo,vs,Lt,Mt,Xt,Ft,oe,qe,sn,$n});return}if(y.key==="petrify_hit"){tsConfig.skillsEx?.playPetrifyCast?.(t,y.pos?.x??0,y.pos?.y??0,{Lt,Mt,Xt,Ft,oe,qe,sn,$n,bn,vs});return}if(y.key==="ink_seal"){tsConfig.skillsEx?.playInkSealCast?.(t,y.pos?.x??0,y.pos?.y??0,{Lt,Mt,Xt,Ft,oe,qe,sn,$n,bn,vs});return}if(y.key==="petrify_break"){tsConfig.skillsEx?.playPetrifyBreak?.(t,y,{Lt,Mt,Xt,Ft,oe,qe,sn,$n,bn,vs});return}if(y.key==="ink_break"){tsConfig.skillsEx?.playInkSealBreak?.(t,y,{Lt,Mt,Xt,Ft,oe,qe,sn,$n,bn,vs});return}const v=$D[y.key];v&&v(t,y,o)}',
     'x=y=>{if(y.key==="cc_impact"||y.key==="skill_spectacle"){tsConfig.impact?.playImpactFx?.(t,y,o,{qo,bn,Lr,Ni,H0,U0,jo,vs,Lt,Mt,Xt,Ft,oe,qe,sn,$n});return}if(y.key==="petrify_break"){tsConfig.skillsEx?.playPetrifyBreak?.(t,y,{Lt,Mt,Xt,Ft,oe,qe,sn,$n,bn,vs});return}if(y.key==="ink_break"){tsConfig.skillsEx?.playInkSealBreak?.(t,y,{Lt,Mt,Xt,Ft,oe,qe,sn,$n,bn,vs});return}const v=$D[y.key];v&&v(t,y,o)}',
     'x=y=>{if(y.key==="cc_impact"||y.key==="skill_spectacle"){tsConfig.impact?.playImpactFx?.(t,y,o,{qo,bn,Lr,Ni,H0,U0,jo,vs,Lt,Mt,Xt,Ft,oe});return}const v=$D[y.key];v&&v(t,y,o)}',
@@ -512,24 +515,28 @@ const patches = [
   ],
   [
     'onFx(t,e,s,i,a){const o=`fx_${t.key}`,r=t.unitId===s||t.targetId===s;switch(t.key){case"level_up":',
+    'onFx(t,e,s,i,a){const o=`fx_${t.key}`,r=t.unitId===s||t.targetId===s;switch(t.key){case"skill_spectacle":case"ink_break":case"dew_spawn":return;case"cc_impact":if(t.cc==="petrify"||t.cc==="ink_seal"||!r1[o])return;break;case"petrify_hit":case"petrify_break":case"ink_seal":case"qinggong_soar":case"dew_pickup":if(!r1[o])return;break;case"level_up":',
     'onFx(t,e,s,i,a){const o=`fx_${t.key}`,r=t.unitId===s||t.targetId===s;switch(t.key){case"skill_spectacle":case"ink_break":return;case"cc_impact":if(t.cc==="petrify"||t.cc==="ink_seal"||!r1[o])return;break;case"petrify_hit":case"petrify_break":case"ink_seal":case"qinggong_soar":if(!r1[o])return;break;case"level_up":',
     'onFx(t,e,s,i,a){const o=`fx_${t.key}`,r=t.unitId===s||t.targetId===s;switch(t.key){case"skill_spectacle":return;case"cc_impact":if(!r1[o])return;break;case"level_up":',
   ],
-  // K23 瑶池仙雾泉水结界 + 治疗速度翻倍(24%/s) + 双掌抵背内力运功 + 头顶翠绿 +++ 浮字
+  // K23 瑶池仙雾泉水结界 + 治疗速度翻倍(24%/s) + 双掌抵背内力运功 + 头顶翠绿 +++ 浮字（并挂接塔后甘露 3D 灵座）
   [
     'Xm={regenRatio:.12,enemyDamageRatio:.2}',
     'Xm={regenRatio:.24,enemyDamageRatio:.2}',
   ],
   [
     'const _tsWild=tsConfig.createWildlife?.({Be,Ji,Sn,Qc,gn,yt,ke,mapSdf:r,waterLevel:Fn})??null;_tsWild&&(d.add(_tsWild.group),e.wildlife=_tsWild.count);',
+    'const _tsWild=tsConfig.createWildlife?.({Be,Ji,Sn,Qc,gn,yt,ke,mapSdf:r,waterLevel:Fn})??null;_tsWild&&(d.add(_tsWild.group),e.wildlife=_tsWild.count);const _tsFnt=tsConfig.createFountainSanctuary?.({Ji,Sn,Qc,gn,yt,Gl,uf,yM,Z7,fi,map:o})??null;_tsFnt&&d.add(_tsFnt.group);const _tsDew=tsConfig.dew?.createVisuals?.({Ji,Sn,Qc,gn,yt,Gl,uf,yM,Z7,fi,map:o,hasTeamSight:tsConfig.hasTeamSight})??null;_tsDew&&d.add(_tsDew.group);',
     'const _tsWild=tsConfig.createWildlife?.({Be,Ji,Sn,Qc,gn,yt,ke,mapSdf:r,waterLevel:Fn})??null;_tsWild&&(d.add(_tsWild.group),e.wildlife=_tsWild.count);const _tsFnt=tsConfig.createFountainSanctuary?.({Ji,Sn,Qc,gn,yt,Gl,uf,yM,Z7,fi,map:o})??null;_tsFnt&&d.add(_tsFnt.group);',
   ],
   [
     'mt.setFountainAlert(0,Z[0]),mt.setFountainAlert(1,Z[1]),_tsWild?.update?.(j.dt)',
+    'mt.setFountainAlert(0,Z[0]),mt.setFountainAlert(1,Z[1]),_tsWild?.update?.(j.dt),_tsFnt?.update?.(j.dt,Rt,j.playerTeam,n.unitQuery,N),_tsDew?.update?.(j.dt,Rt,j.playerTeam)',
     'mt.setFountainAlert(0,Z[0]),mt.setFountainAlert(1,Z[1]),_tsWild?.update?.(j.dt),_tsFnt?.update?.(j.dt,Rt,j.playerTeam,n.unitQuery,N)',
   ],
   [
     'D.setQuality(j),ct(j)},resize:J,dispose(){_tsWild?.dispose?.(),jM(d)',
+    'D.setQuality(j),_tsFnt?.setQuality?.(j),_tsDew?.setQuality?.(j),ct(j)},resize:J,dispose(){_tsWild?.dispose?.(),_tsFnt?.dispose?.(),_tsDew?.dispose?.(),jM(d)',
     'D.setQuality(j),_tsFnt?.setQuality?.(j),ct(j)},resize:J,dispose(){_tsWild?.dispose?.(),_tsFnt?.dispose?.(),jM(d)',
   ],
   [
@@ -626,9 +633,10 @@ const patches = [
     'const f=n.particles.use(Mt.spark).tint(ba,cs.deep),d=n.n(8);for(let h=0;h<d;h++){const u=a.next()*oe,m=i*a.range(.8,1);f.spawn(e+Math.cos(u)*m,a.range(.5,1.5),s+Math.sin(u)*m,Math.sin(u)*a.range(6,10),a.range(.5,3),-Math.cos(u)*a.range(6,10),a.range(.2,.3),.12,.04)}_tsPetalBurst(n,e,.9,s,7,i*.85,5.5,cs.glow,cs.hot)',
     'const _fl=r&&n.a.unit?(tsConfig.skillsEx?.computeUnitVisualState?.(n.a.unit,0)?.flightLift??0):0,f=n.particles.use(Mt.spark).tint(ba,cs.deep),d=n.n(8);for(let h=0;h<d;h++){const u=a.next()*oe,m=i*a.range(.8,1);f.spawn(e+Math.cos(u)*m,_fl+a.range(.4,1.3),s+Math.sin(u)*m,Math.sin(u)*a.range(6,10),a.range(.5,3),-Math.cos(u)*a.range(6,10),a.range(.2,.3),.12,.04)}_tsPetalBurst(n,e,_fl+.8,s,7,i*.85,5.5,cs.glow,cs.hot)',
   ],
-  // K28 全六位英雄前中后期轻功腾空 + 大招悬空/踏风 + 玩家 1-tick 进草零延迟（零数值改动）
+  // K28 全六位英雄前中后期轻功腾空 + 大招悬空/踏风 + 玩家 1-tick 进草零延迟 + 塔后甘露（零数值改动）
   [
     'YW(this,e),t.tick%vq===0&&x6(this);',
+    'YW(this,e),tsConfig.dew?.step?.(this,e,{heal:gy,addBuff:Wn});{const _pm=this.byId.get(t.playerId);_pm&&(_pm.bushId=_pm.alive?qk(this.map,_pm.pos):-1)}t.tick%vq===0&&x6(this);',
     'YW(this,e);{const _pm=this.byId.get(t.playerId);_pm&&(_pm.bushId=_pm.alive?qk(this.map,_pm.pos):-1)}t.tick%vq===0&&x6(this);',
   ],
   [
@@ -671,6 +679,40 @@ const patches = [
     'function UB(n){return FB[n.id](n)}',
     'function UB(n){return FB[n.id]?FB[n.id](n):""}',
   ],
+  // K29 6 位英雄独立国风语音（音量同步、后台停止、系统播报优先让路）
+  [
+    'onVisibility=()=>{this.hidden=document.hidden,this.hidden&&this.voice.stop();',
+    'onVisibility=()=>{this.hidden=document.hidden,this.hidden&&(this.voice.stop(),tsConfig.heroVoice?.stop?.());',
+  ],
+  [
+    'setVolumes(t){this.vols={master:t.master,sfx:t.sfx,music:t.music},this.voice.setVolume(t.master*t.sfx)',
+    'setVolumes(t){this.vols={master:t.master,sfx:t.sfx,music:t.music},this.voice.setVolume(t.master*t.sfx),tsConfig.heroVoice?.setVolume?.(t.master*t.sfx)',
+  ],
+  [
+    'a||(a=this.voice.say(r.key,c,i+.12));const f=r1[l].len*.75;',
+    'const f=r1[l].len*.75;a||(a=this.voice.say(r.key,c,i+.12)),a&&tsConfig.heroVoice?.notifyAnnouncerBusy?.(i+f+.9);',
+  ],
+  // K30 王者经典「塔后甘露」：对局初始化、小地图标注与状态栏图标说明
+  [
+    'this.cores=[r[0],r[1]],nS(this),AW(this);',
+    'this.cores=[r[0],r[1]],nS(this),AW(this),tsConfig.dew?.init?.(this);',
+  ],
+  [
+    'B(o,vision),M.length=0,S.length=0;',
+    'B(o,vision),tsConfig.dew?.drawMinimap?.(o,J,b,w,d,vision,n.team),M.length=0,S.length=0;',
+  ],
+  [
+    'restore:{name:"疗伤中",kind:"buff"}',
+    'ts_dew_heal:{name:"塔后甘露",kind:"buff"},restore:{name:"疗伤中",kind:"buff"}',
+  ],
+  [
+    'recall:()=>K1("recall"),restore:()=>K1("heal"),',
+    'recall:()=>K1("recall"),ts_dew_heal:()=>Hs("#42e89c",\'<path d="M12 3.2C8.5 8.1 6.5 11.4 6.5 14.3a5.5 5.5 0 0 0 11 0c0-2.9-2-6.2-5.5-11z" fill="#42e89c" stroke="#06281a" stroke-width="1.4"/><path d="M12 11.5v5M9.5 14h5" stroke="#fff8de" stroke-width="1.8" stroke-linecap="round"/>\'),restore:()=>K1("heal"),',
+  ],
+  [
+    'restore:()=>"疗伤中：持续回血回蓝。被英雄或防御塔打到会打断。"',
+    'ts_dew_heal:()=>"塔后甘露：持续回复生命与法力。",restore:()=>"疗伤中：持续回血回蓝。被英雄或防御塔打到会打断。"',
+  ],
 ];
 
 // Keep integration hooks reproducible when the optional read-only source exists.
@@ -678,7 +720,7 @@ export function patchCoreHooks(source) {
   for (let idx = 0; idx < patches.length; idx++) {
     const [before, after, ...legacy] = patches[idx];
     if (source.includes(after)) continue;
-    const candidates = [before, ...legacy];
+    const candidates = [...legacy, before].sort((a, b) => b.length - a.length);
     let applied = false;
     for (const anchor of candidates) {
       const pieces = source.split(anchor);

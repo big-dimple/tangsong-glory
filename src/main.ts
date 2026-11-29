@@ -6,6 +6,9 @@ import {
   type AudioMixerLike,
   type SfxEntryLike,
 } from './audio/tangsongAudio';
+import { tangsongHeroVoice } from './audio/tangsongVoice';
+import { TANGSONG_DEW_API } from './engine/tangsongDew';
+import { createTowerDewVisuals, playDewPickupVfx } from './visuals/tangsongDew3D';
 import { BRAND } from './config/brand';
 import {
   CAMERA_PRESET_LIST,
@@ -214,6 +217,43 @@ const killSeal = createKillSealWatcher(playSealCue);
 function handleHudEvents(events: HudEventLike[], hudCtx: HudCtxLike): void {
   killSeal.notice(events, hudCtx.me);
   if (events.some((ev) => ev.type === 'skillCast' && ev.slot === 'ult' && ev.unitId === hudCtx.me?.id)) pulseUltExposure();
+
+  const ANNOUNCER_VOICE_KEYS = new Set([
+    'first_blood',
+    'double_kill',
+    'triple_kill',
+    'quadra_kill',
+    'penta_kill',
+    'killing_spree',
+    'unstoppable',
+    'legendary',
+    'shutdown',
+    'ace',
+    'victory',
+    'defeat',
+  ]);
+  const hasAnnouncerVoice = events.some(
+    (ev) => ev.type === 'announce' && typeof ev.key === 'string' && ANNOUNCER_VOICE_KEYS.has(ev.key),
+  );
+  let voiceSpoken = false;
+  for (const ev of events) {
+    if (ev.type === 'skillCast' && ev.slot === 'ult' && ev.unitId === hudCtx.me?.id) {
+      const heroId = ev.heroId ?? hudCtx.me?.heroId ?? 'sushi';
+      tangsongHeroVoice.speak(heroId, 'ult', { host: hudCtx.root });
+      voiceSpoken = true;
+      break;
+    }
+  }
+  if (!voiceSpoken && hudCtx.me?.id !== undefined) {
+    const myKill = events.some((ev) => ev.type === 'heroKill' && ev.killerId === hudCtx.me?.id);
+    if (myKill && !hasAnnouncerVoice) {
+      tangsongHeroVoice.speak(hudCtx.me?.heroId ?? 'sushi', 'kill', {
+        host: hudCtx.root,
+        delayMs: 260,
+      });
+    }
+  }
+
   const settings = hudCtx.host?.getSettings?.();
   if (settings && settings.eyesCutin === false) return;
 
@@ -349,6 +389,12 @@ bootTangSongGlory({
   ) => playMonsterAttackVfx(kit, unit, event, helpers),
   createWildlife: (api: WildlifeApi) => createTangSongWildlife(api),
   createFountainSanctuary: (api: FountainApi) => createFountainSanctuary(api),
+  heroVoice: tangsongHeroVoice,
+  dew: {
+    ...TANGSONG_DEW_API,
+    createVisuals: createTowerDewVisuals,
+    playPickupVfx: playDewPickupVfx,
+  },
   fountain: {
     tickPopups: (
       popups: FountainPopupSystemLike,
@@ -446,6 +492,7 @@ bootTangSongGlory({
       document.body.classList.toggle('ts-in-match', phase === 'match' || phase === 'loading');
       syncMotionClasses();
       if (phase === 'menu') stopActiveTransition();
+      if (phase !== 'match' && phase !== 'select') tangsongHeroVoice.stop();
       if (phase !== 'match') {
         killSeal.detach();
         resetStealth();

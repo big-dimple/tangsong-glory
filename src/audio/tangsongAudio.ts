@@ -1698,6 +1698,12 @@ export function attachTangSongSfx(
       p.noise({ k: 'white', flt: 'highpass', fc: 3400, t: 0.04, a: 0.02, d: 0.18, g: 0.15 });
       playQing(p, midi(86), 0.03, 0.22, 0.22);
     });
+    // 塔后甘露拾取：清脆碧玉两音石磬 + 清泉滴露轻响
+    cue('fx_dew_pickup', { len: 0.44, gap: 0.15, poly: 2, prio: 3, rev: 0.18, range: 36, jitter: 0.04 }, (p) => {
+      playQing(p, midi(74), 0, 0.22, 0.42);
+      playQing(p, midi(81), 0.065, 0.3, 0.48);
+      p.noise({ k: 'pink', flt: 'bandpass', fc: 2400, fc1: 4200, fct: 0.09, q: 2.0, t: 0, a: 0.002, d: 0.09, g: 0.16 });
+    });
   }
 
   // 空间：活动混音器换「收紧实战声场」冲激响应，并联「城阙」短混响（离线混音器不经过 attach，保持原样）
