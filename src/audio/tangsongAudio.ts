@@ -133,9 +133,9 @@ export interface MusicController {
 export const BGM_TRACK_IDS = ['tianhu-begin', 'moon-shop', 'go-cake', 'vsboss'] as const;
 export type BgmTrackId = (typeof BGM_TRACK_IDS)[number];
 
-const MENU_BGM_GAIN = 0.36;
-const BATTLE_BGM_GAIN = 0.11;
-const BATTLE_BGM_DUCKED = 0.048;
+const MENU_BGM_GAIN = 0.40;
+const BATTLE_BGM_GAIN = 0.165;
+const BATTLE_BGM_DUCKED = 0.075;
 const BGM_GAP_MS = 5000;
 
 const midi = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
@@ -517,7 +517,7 @@ export function createTangSongMusic(mixer: AudioMixerLike): MusicController {
     const inBattle = curTrack === 'battle';
     if (carveEq) {
       const combatT = Math.max(0, Math.min(1, (curIntensity - 0.15) / 0.7));
-      const eqDb = inBattle ? -5.5 - 1.5 * combatT : 0;
+      const eqDb = inBattle ? -4.5 - 1.2 * combatT : 0;
       carveEq.gain.setTargetAtTime(eqDb, now, tau);
     }
     if (battleLp) {
@@ -1597,72 +1597,57 @@ export function attachTangSongSfx(
       playGuqin(p, midi(62), 0.6, 1.8, 0.7);
       playBianzhong(p, midi(62), 0.6, 1.6, 0.46);
     });
-    // 隐草（0ms 即时拨草拟音）：t=0 瞬态清脆叶片拨开 + 即时草丛刷响 + 错落尾音，绝不延迟
-    cue(CUE_KEYS['stealth-in'], { len: 0.36, gap: 0.28, rev: 0.04 }, (p) => {
-      // 0) t=0 瞬发前缘叶片拨开声（保证零感知延迟）
-      p.noise({
-        k: 'white',
-        flt: 'bandpass',
-        fc: 4100,
-        fc1: 1950,
-        fct: 0.05,
-        q: 1.5,
-        t: 0,
-        a: 0.002,
-        d: 0.048,
-        g: 0.44,
-      });
-      // 1) 错落草叶摩擦颗粒（0.015s 起模拟衣摆连续拨开草茎）
-      p.scatter(5, 0.015, 0.11, (t, idx) => {
-        const fc = 3600 + (idx % 3) * 650;
-        p.noise({
-          k: 'white',
-          flt: 'bandpass',
-          fc,
-          fc1: fc * 0.52,
-          fct: 0.055,
-          q: 1.7,
-          t,
-          a: 0.003,
-          d: 0.055,
-          g: 0.34 + (idx % 2) * 0.08,
-        });
-      });
-      // 2) 拨草主体“沙——刷”声（零滞后起音，自然草丛主频段）
+    // 隐草（0ms 即时温润轻拂草叶拟音）：去除尖锐高频白噪、降低约 7dB，柔顺贴耳不突兀
+    cue(CUE_KEYS['stealth-in'], { len: 0.34, gap: 0.3, loud: -21, rev: 0.04 }, (p) => {
+      // 0) t=0 柔顺拨草主声（零延迟起音，中频粉噪温润过渡）
       p.noise({
         k: 'pink',
         flt: 'bandpass',
-        fc: 1850,
-        fc1: 660,
-        fct: 0.17,
-        q: 1.0,
+        fc: 1350,
+        fc1: 620,
+        fct: 0.14,
+        q: 0.8,
         t: 0,
-        a: 0.006,
-        h: 0.036,
-        d: 0.18,
-        g: 0.56,
-      });
-      // 3) 蹲稳后草叶轻合尾音 + 轻衣袂扫过
-      p.noise({
-        k: 'white',
-        flt: 'bandpass',
-        fc: 3100,
-        fc1: 1450,
-        fct: 0.12,
-        q: 1.35,
-        t: 0.1,
-        a: 0.012,
-        d: 0.13,
+        a: 0.014,
+        h: 0.03,
+        d: 0.14,
         g: 0.28,
       });
+      // 1) 轻柔错落草叶微拂
+      p.scatter(3, 0.02, 0.09, (t, idx) => {
+        const fc = 1500 + (idx % 2) * 260;
+        p.noise({
+          k: 'pink',
+          flt: 'bandpass',
+          fc,
+          fc1: 720,
+          fct: 0.06,
+          q: 0.9,
+          t,
+          a: 0.01,
+          d: 0.065,
+          g: 0.16,
+        });
+      });
+      // 2) 低沉草根大地厚实基底
+      p.noise({
+        k: 'brown',
+        flt: 'lowpass',
+        fc: 420,
+        t: 0.005,
+        a: 0.015,
+        d: 0.16,
+        g: 0.24,
+      });
+      // 3) 蹲稳后轻柔余韵
       p.noise({
         k: 'pink',
         flt: 'lowpass',
-        fc: 520,
-        t: 0.01,
-        a: 0.008,
-        d: 0.11,
-        g: 0.22,
+        fc: 1150,
+        t: 0.09,
+        a: 0.018,
+        d: 0.13,
+        g: 0.14,
       });
     });
     // 硬控爆发（击飞 / 眩晕 / 击退 / 聚拢）：沉稳建鼓低频重砸 + 编钟清脆震音，加强打击确认感

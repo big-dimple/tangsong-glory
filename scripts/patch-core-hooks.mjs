@@ -329,6 +329,7 @@ const patches = [
   ],
   [
     'musicVolume:.5,showFps:!1,cameraShake:!0,autoBuy:!0,tutorial:!0,objectiveHints:!0}',
+    'musicVolume:.6,battleBgm:!0,showFps:!1,cameraShake:!0,autoBuy:!0,tutorial:!0,objectiveHints:!0}',
     'musicVolume:.5,battleBgm:!0,showFps:!1,cameraShake:!0,autoBuy:!0,tutorial:!0,objectiveHints:!0}',
   ],
   [
@@ -712,6 +713,11 @@ const patches = [
   [
     'restore:()=>"疗伤中：持续回血回蓝。被英雄或防御塔打到会打断。"',
     'ts_dew_heal:()=>"塔后甘露：持续回复生命与法力。",restore:()=>"疗伤中：持续回血回蓝。被英雄或防御塔打到会打断。"',
+  ],
+  // K31 默认配乐音量适度上调 10% (0.5 -> 0.6；dk.musicVolume 已整合到上方 K18)
+  [
+    'vols={master:.8,sfx:.9,music:.5};',
+    'vols={master:.8,sfx:.9,music:.6};',
   ],
 ];
 
