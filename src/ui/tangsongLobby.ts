@@ -1,5 +1,6 @@
 import { BRAND } from '../config/brand';
 import { HEROES } from '../config/heroes';
+import { isStoryPrologueActive, playStoryPrologue } from './tangsongPrologue';
 
 export interface LobbyScreenContext {
   host: {
@@ -19,7 +20,7 @@ export interface LobbyScreenContext {
 }
 
 const DECK_HERO_IDS = ['sushi', 'xinqiji', 'huarui', 'qinqiong'] as const;
-const LOBBY_SUBTITLE = `${BRAND.mapName} · 5v5 实时匹配`;
+const LOBBY_SUBTITLE = `${BRAND.mapName} · 唐风宋韵 5v5`;
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -37,6 +38,8 @@ function el<K extends keyof HTMLElementTagNameMap>(
 
 export function createTangSongLobby(ctx: LobbyScreenContext) {
   let frozen = false;
+  let replayingPrologue = false;
+  const isBlocked = () => frozen || replayingPrologue || isStoryPrologueActive();
 
   const quoteEl = el('p', 'ts-lobby__quote', LOBBY_SUBTITLE);
   const quoteReset = () => {
@@ -50,21 +53,33 @@ export function createTangSongLobby(ctx: LobbyScreenContext) {
 
   const backdrop = el('div', 'ts-lobby__canvas', scrollBg, el('div', 'ts-lobby__scrim'));
 
+  const prologueBtn = el('button', 'ts-lobby__pill ts-lobby__pill--prologue', '山河序幕');
+  prologueBtn.type = 'button';
+  prologueBtn.dataset.sfSnd = 'click';
+  prologueBtn.setAttribute('aria-label', '观看唐宋荣耀三十秒故事与时代序幕');
+  prologueBtn.addEventListener('click', () => {
+    if (isBlocked()) return;
+    replayingPrologue = true;
+    void playStoryPrologue({ explicitReplay: true }).finally(() => {
+      replayingPrologue = false;
+    });
+  });
+
   const howtoBtn = el('button', 'ts-lobby__pill', '操作说明');
   howtoBtn.type = 'button';
   howtoBtn.dataset.sfSnd = 'click';
   howtoBtn.addEventListener('click', () => {
-    if (!frozen) ctx.openHowto();
+    if (!isBlocked()) ctx.openHowto();
   });
 
   const settingsBtn = el('button', 'ts-lobby__pill', '设置');
   settingsBtn.type = 'button';
   settingsBtn.dataset.sfSnd = 'click';
   settingsBtn.addEventListener('click', () => {
-    if (!frozen) ctx.openSettings(syncTutorial);
+    if (!isBlocked()) ctx.openSettings(syncTutorial);
   });
 
-  const masthead = el('header', 'ts-lobby__masthead', howtoBtn, settingsBtn);
+  const masthead = el('header', 'ts-lobby__masthead', prologueBtn, howtoBtn, settingsBtn);
 
   const titleEl = el('h1', 'sf-logo__name', ...Array.from(BRAND.title, (ch) => el('span', undefined, ch)));
   titleEl.setAttribute('aria-label', BRAND.title);
@@ -97,7 +112,7 @@ export function createTangSongLobby(ctx: LobbyScreenContext) {
     btn.type = 'button';
     btn.dataset.hero = hero.id;
     btn.dataset.sfSnd = 'select';
-    btn.setAttribute('aria-label', `预选${hero.name}`);
+    btn.setAttribute('aria-label', `择将${hero.name}`);
 
     const showHeroQuote = () => {
       quoteEl.textContent = `${hero.era} · ${hero.name}：「${hero.motto}」`;
@@ -107,7 +122,7 @@ export function createTangSongLobby(ctx: LobbyScreenContext) {
     btn.addEventListener('mouseleave', quoteReset);
     btn.addEventListener('blur', quoteReset);
     btn.addEventListener('click', () => {
-      if (frozen) return;
+      if (isBlocked()) return;
       ctx.host.audio.ui('confirm');
       if (ctx.onPickHero) ctx.onPickHero(hero.id);
       else ctx.onStart();
@@ -120,7 +135,7 @@ export function createTangSongLobby(ctx: LobbyScreenContext) {
     'figure',
     'ts-lobby__deck',
     fan,
-    el('figcaption', 'ts-lobby__deck-hint', '点画卷预选英雄'),
+    el('figcaption', 'ts-lobby__deck-hint', '点画卷择将入阵'),
   );
 
   const heroSection = el('section', 'ts-lobby__hero', backdrop, masthead, brand, deck);
@@ -138,18 +153,18 @@ export function createTangSongLobby(ctx: LobbyScreenContext) {
   syncTutorial();
 
   guideBtn.addEventListener('click', () => {
-    if (frozen) return;
+    if (isBlocked()) return;
     const next = !ctx.getTutorial();
     ctx.setTutorial(next);
     ctx.host.audio.ui('click');
     syncTutorial();
   });
 
-  const startBtn = el('button', 'ts-btn-seal', '开始匹配');
+  const startBtn = el('button', 'ts-btn-seal', '点将出征');
   startBtn.type = 'button';
   startBtn.dataset.sfSnd = 'confirm';
   startBtn.addEventListener('click', () => {
-    if (!frozen) ctx.onStart();
+    if (!isBlocked()) ctx.onStart();
   });
 
   const dockSection = el('section', 'ts-lobby__dock', guideBtn, startBtn);
@@ -158,7 +173,9 @@ export function createTangSongLobby(ctx: LobbyScreenContext) {
   const rootScreen = el('div', 'sf-screen ts-lobby', heroSection, dockSection);
 
   const onKeyDown = (ev: KeyboardEvent) => {
-    if (frozen || ev.defaultPrevented || ev.repeat || ctx.isInputFocused() || ctx.hasOpenDialog()) return;
+    if (isBlocked() || ev.defaultPrevented || ev.repeat || ctx.isInputFocused() || ctx.hasOpenDialog()) {
+      return;
+    }
     if (ev.target instanceof HTMLButtonElement) return;
     if (ev.key === 'Enter' || ev.key === ' ') {
       ev.preventDefault();
@@ -174,6 +191,8 @@ export function createTangSongLobby(ctx: LobbyScreenContext) {
       frozen = true;
     },
     dispose: () => {
+      frozen = true;
+      replayingPrologue = false;
       window.removeEventListener('keydown', onKeyDown);
     },
   };

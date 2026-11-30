@@ -60,6 +60,7 @@ import { enhanceMinimap } from './ui/tangsongMinimap';
 import { createTangSongLobby, type LobbyScreenContext } from './ui/tangsongLobby';
 import { mountTangSongDraftBar, type DraftBarHandle } from './ui/tangsongDraft';
 import { openMatchmakeOverlay } from './ui/tangsongMatchmake';
+import { installPrologueDebugHandle, stopActivePrologue } from './ui/tangsongPrologue';
 import { loadingCloseMs, syncMotionClasses } from './ui/tangsongMotion';
 import { createKillSealWatcher, stampResultSeal, type SealCue } from './ui/tangsongSeal';
 import { resetStealth, updateStealth } from './ui/tangsongStealth';
@@ -290,6 +291,7 @@ function handleHudEvents(events: HudEventLike[], hudCtx: HudCtxLike): void {
 
 mountVersionStamp();
 installTransitionDebugHandle();
+installPrologueDebugHandle();
 
 bootTangSongGlory({
   brand: BRAND,
@@ -426,26 +428,29 @@ bootTangSongGlory({
       root,
       heroId,
       onAudioUi,
-      onComplete: () => {
+      onComplete: (_seed, fromPrologue) => {
         onDone();
-        void playTangSongTransition('flaps', {
-          from: { scene: 'matchmake', heroId },
-        });
+        if (!fromPrologue) {
+          void playTangSongTransition('ink-unroll', {
+            from: { scene: 'lobby', heroId },
+          });
+        }
       },
       onCancel,
     }),
   mountDraftBar: (el: HTMLElement, heroId: string, getPortraitUrl: (id: string) => string): DraftBarHandle =>
     mountTangSongDraftBar(el, heroId, getPortraitUrl),
   onBeforeSelectConfirm: (heroId: string) => {
-    void playTangSongTransition('daybreak', {
+    void playTangSongTransition('ink-wash', {
       from: { scene: 'select', heroId },
-      durationMs: 780,
+      durationMs: 620,
+      mood: 0,
     });
   },
   consumeMatchSeed: () => consumePendingMatchSeed(),
   getMatchHandle: (team: number, slot: number, isMe: boolean) => getSessionHandle(team, slot, isMe),
   onBeforeMatchReveal: (choice: { heroId: string }, matchTeams: { blue: string[]; red: string[] }) => {
-    void playTangSongTransition('portal', {
+    void playTangSongTransition('mist-part', {
       from: { scene: 'loading', heroId: choice.heroId, teams: matchTeams },
     });
   },
@@ -455,7 +460,17 @@ bootTangSongGlory({
   ) => {
     const me = state?.heroes?.find((h) => h.isPlayer) ?? state?.heroes?.[0];
     const win = state?.winner !== undefined && me ? state.winner === me.team : true;
-    void playTangSongTransition(win ? 'daybreak' : 'wash', {
+    // Repopulate the WebGL2 drawing buffer synchronously in this JS turn right before texImage2D reads it
+    // (Three.js default preserveDrawingBuffer=false clears after swap).
+    try {
+      const moba = window.__moba as { renderer?: { render?: (s: unknown, alpha: number, dt: number) => void } } | undefined;
+      if (state && moba?.renderer?.render) {
+        moba.renderer.render(state, 1, 0);
+      }
+    } catch {
+      /* Fallback gracefully to uHasA = 0 if live frame capture is unavailable. */
+    }
+    void playTangSongTransition(win ? 'dawn-veil' : 'ink-wash', {
       from: { scene: 'match', sourceCanvas: canvas ?? null, win },
       mood: win ? 0 : 0.85,
     });
@@ -496,6 +511,7 @@ bootTangSongGlory({
       document.body.classList.toggle('ts-in-match', phase === 'match' || phase === 'loading');
       syncMotionClasses();
       if (phase === 'menu') stopActiveTransition();
+      if (phase === 'match' || phase === 'loading') stopActivePrologue();
       if (phase !== 'match' && phase !== 'select') tangsongHeroVoice.stop();
       if (phase !== 'match') {
         killSeal.detach();

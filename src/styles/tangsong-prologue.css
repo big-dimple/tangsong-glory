@@ -1,0 +1,558 @@
+/* 《唐宋荣耀》30 秒山河序幕样式 — 墨 · 宣 · 朱 · 淡金 极简电影质感 */
+.ts-prologue {
+  --prologue-serif: "TangSongSerif", "Songti SC", "STSong", "Noto Serif CJK SC", "SimSun", serif;
+  --prologue-brush: "TangSongBrush", "STKaiti", "KaiTi", serif;
+  --prologue-ui: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  /* Atomic 0ms theme flip avoids mid-grey contrast collapse when inverting fg + bg simultaneously. */
+  --prologue-ink-transition: 0ms linear;
+  position: fixed;
+  inset: 0;
+  z-index: 9800;
+  overflow: hidden;
+  background: #0e1215;
+  color: #f4ecdc;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  opacity: 0;
+  transition: opacity 420ms ease;
+  font-family: var(--prologue-serif);
+}
+
+.ts-prologue.is-visible {
+  opacity: 1;
+}
+
+.ts-prologue.is-instant,
+.ts-prologue.is-instant * {
+  transition: none !important;
+}
+
+.ts-prologue.is-closing {
+  opacity: 0;
+  pointer-events: auto;
+  transition: opacity 340ms ease;
+}
+
+.ts-prologue.is-idle {
+  cursor: none;
+}
+
+.ts-prologue-canvas-host {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.ts-prologue-overlay {
+  position: absolute;
+  inset: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(26px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  text-align: center;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.ts-prologue-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ts-prologue-eyebrow {
+  padding: 5px 14px;
+  border: 1px solid rgba(206, 182, 132, 0.34);
+  border-radius: 999px;
+  background: rgba(12, 16, 20, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  font-family: var(--prologue-serif);
+  font-size: clamp(11px, 1.1vw, 13.5px);
+  letter-spacing: 0.22em;
+  color: #f6eedc;
+  text-shadow: 0 1px 8px rgba(4, 7, 10, 0.92);
+  opacity: 0;
+  filter: blur(5px);
+  transform: translateY(4px);
+  transition: opacity 720ms ease, filter 720ms ease, transform 720ms ease,
+              color var(--prologue-ink-transition),
+              background-color var(--prologue-ink-transition),
+              border-color var(--prologue-ink-transition),
+              text-shadow var(--prologue-ink-transition);
+}
+
+.ts-prologue-eyebrow.is-on {
+  opacity: 1;
+  filter: blur(0);
+  transform: translateY(0);
+}
+
+.ts-prologue[data-ink-mode="dark"] .ts-prologue-eyebrow {
+  background: rgba(246, 240, 228, 0.88);
+  border-color: rgba(28, 38, 44, 0.26);
+  color: #162026;
+  text-shadow: 0 1px 4px rgba(246, 238, 224, 0.72);
+}
+
+.ts-prologue-skip {
+  pointer-events: auto;
+  min-height: 40px;
+  padding: 7px 16px;
+  border: 1px solid rgba(208, 184, 136, 0.56);
+  border-radius: 999px;
+  background: rgba(12, 16, 20, 0.78);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 2px 12px rgba(4, 7, 10, 0.42);
+  color: #f8f0dc;
+  font: 400 13px/1.2 var(--prologue-serif);
+  letter-spacing: 0.16em;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(-2px);
+  transition: opacity 480ms ease, transform 480ms ease,
+              background-color var(--prologue-ink-transition),
+              border-color var(--prologue-ink-transition),
+              color var(--prologue-ink-transition);
+}
+
+.ts-prologue-skip.is-on {
+  opacity: 0.96;
+  transform: translateY(0);
+}
+
+.ts-prologue-skip:hover,
+.ts-prologue-skip:focus-visible {
+  opacity: 1;
+  background: rgba(24, 30, 34, 0.92);
+  border-color: rgba(240, 218, 174, 0.92);
+  color: #fff8e8;
+  outline: 2px solid #d4b67c;
+  outline-offset: 2px;
+}
+
+.ts-prologue[data-ink-mode="dark"] .ts-prologue-skip {
+  background: rgba(246, 240, 228, 0.92);
+  border-color: rgba(28, 38, 44, 0.44);
+  color: #162026;
+}
+
+.ts-prologue[data-ink-mode="dark"] .ts-prologue-skip:hover,
+.ts-prologue[data-ink-mode="dark"] .ts-prologue-skip:focus-visible {
+  background: rgba(235, 225, 204, 0.98);
+  border-color: rgba(20, 30, 36, 0.82);
+  color: #0e161c;
+}
+
+.ts-prologue-stage {
+  position: relative;
+  width: min(860px, 100%);
+  margin: auto 0;
+  padding: clamp(14px, 2.2vh, 24px) clamp(12px, 2vw, 24px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 2.2vh, 22px);
+  transition: opacity 550ms ease, filter 550ms ease;
+}
+
+.ts-prologue-stage::before {
+  content: "";
+  position: absolute;
+  inset: -34% -22%;
+  pointer-events: none;
+  z-index: -1;
+  background: radial-gradient(ellipse closest-side at 50% 50%, rgba(10, 14, 18, 0.54) 0%, rgba(10, 14, 18, 0.22) 54%, transparent 100%);
+  opacity: 1;
+  transition: opacity var(--prologue-ink-transition);
+}
+
+.ts-prologue[data-ink-mode="dark"] .ts-prologue-stage::before,
+.ts-prologue-stage.is-silent::before {
+  opacity: 0;
+}
+
+.ts-prologue-stage[data-layout="lower"] {
+  margin-top: auto;
+  margin-bottom: clamp(22px, 5vh, 58px);
+}
+
+.ts-prologue-stage.is-silent {
+  opacity: 0;
+  filter: blur(10px);
+}
+
+.ts-prologue-slot {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  opacity: 0;
+  filter: blur(10px);
+  transform: translateY(10px) scale(0.992);
+  transition: opacity 820ms cubic-bezier(0.22, 1, 0.36, 1),
+              filter 820ms cubic-bezier(0.22, 1, 0.36, 1),
+              transform 820ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ts-prologue-slot.is-shown {
+  opacity: 1;
+  filter: blur(0);
+  transform: translateY(0) scale(1);
+}
+
+.ts-prologue-slot.is-leaving {
+  opacity: 0;
+  filter: blur(8px);
+  transform: translateY(-6px) scale(1.006);
+}
+
+.ts-prologue-line {
+  margin: 0;
+  white-space: pre-line;
+  text-wrap: balance;
+  font-family: var(--prologue-serif);
+  font-weight: 400;
+  font-size: clamp(22px, 3vw, 38px);
+  line-height: 1.5;
+  letter-spacing: 0.12em;
+  color: #f8f2e2;
+  text-shadow: 0 3px 22px rgba(4, 7, 10, 0.94), 0 0 12px rgba(4, 7, 10, 0.72);
+  transition: color var(--prologue-ink-transition), text-shadow var(--prologue-ink-transition);
+}
+
+.ts-prologue-slot.is-secondary .ts-prologue-line {
+  font-size: clamp(16px, 1.9vw, 24px);
+  letter-spacing: 0.09em;
+  color: rgba(244, 234, 212, 0.94);
+}
+
+.ts-prologue-slot.is-question .ts-prologue-line {
+  font-size: clamp(20px, 2.4vw, 30px);
+  letter-spacing: 0.14em;
+  color: #ecd298;
+}
+
+.ts-prologue-slot.is-dawn .ts-prologue-line {
+  font-family: var(--prologue-brush);
+  font-size: clamp(32px, 4.6vw, 56px);
+  letter-spacing: 0.16em;
+  color: #fbf4e4;
+  text-shadow: 0 4px 28px rgba(12, 8, 6, 0.92), 0 0 24px rgba(208, 166, 94, 0.36);
+}
+
+.ts-prologue[data-ink-mode="dark"] .ts-prologue-line {
+  color: #162026;
+  text-shadow: 0 1px 12px rgba(246, 238, 222, 0.96);
+}
+
+.ts-prologue[data-ink-mode="dark"] .ts-prologue-slot.is-secondary .ts-prologue-line {
+  color: #2b3a42;
+}
+
+.ts-prologue-heroes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: clamp(8px, 1.3vw, 16px);
+  margin-top: clamp(4px, 1.2vh, 12px);
+  opacity: 0;
+  transition: opacity 550ms ease;
+}
+
+.ts-prologue-heroes.is-on {
+  opacity: 1;
+}
+
+.ts-prologue-hero-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 5px 6px;
+  border-top: 1px solid rgba(206, 178, 124, 0.42);
+  border-bottom: 1px solid rgba(206, 178, 124, 0.22);
+  background: rgba(12, 16, 20, 0.48);
+  border-radius: 999px;
+  opacity: 0;
+  filter: blur(6px);
+  transform: translateY(8px);
+  transition: opacity 640ms ease, filter 640ms ease, transform 640ms ease;
+}
+
+.ts-prologue-hero-chip.is-lit {
+  opacity: 1;
+  filter: blur(0);
+  transform: translateY(0);
+}
+
+.ts-prologue-hero-ava {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 18%;
+  border: 1px solid rgba(212, 184, 126, 0.62);
+  flex: none;
+}
+
+.ts-prologue-hero-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 1px;
+}
+
+.ts-prologue-hero-meta strong {
+  font: 400 clamp(13px, 1.35vw, 16px)/1.2 var(--prologue-serif);
+  letter-spacing: 0.12em;
+  color: #f8f0dc;
+  text-shadow: 0 2px 10px rgba(4, 8, 12, 0.94);
+}
+
+.ts-prologue-hero-meta span {
+  font: 400 clamp(10px, 0.95vw, 12px)/1.15 var(--prologue-ui);
+  letter-spacing: 0.08em;
+  color: rgba(214, 194, 152, 0.84);
+}
+
+.ts-prologue-seal {
+  display: inline-grid;
+  place-items: center;
+  width: clamp(58px, 6.2vw, 76px);
+  height: clamp(58px, 6.2vw, 76px);
+  margin-bottom: 4px;
+  border: 1.5px solid rgba(252, 224, 188, 0.82);
+  border-radius: 4px;
+  background: linear-gradient(155deg, #b83c2c, #8c261c);
+  box-shadow: inset 0 0 0 3px #942b20, inset 0 0 0 4px rgba(252, 232, 200, 0.56), 0 10px 30px rgba(8, 4, 6, 0.58);
+  color: #fbf3e0;
+  font: 400 clamp(24px, 2.6vw, 34px)/1.05 var(--prologue-brush);
+  letter-spacing: 0.04em;
+  writing-mode: vertical-rl;
+  opacity: 0;
+  transform: scale(2.1) rotate(-8deg);
+  transition: opacity 220ms ease-out, transform 420ms cubic-bezier(0.22, 1.28, 0.36, 1);
+}
+
+.ts-prologue-seal.is-stamped {
+  opacity: 1;
+  transform: scale(1) rotate(-3deg);
+}
+
+.ts-prologue-bottom {
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.ts-prologue-whisper {
+  padding: 5px 12px;
+  border: 1px solid rgba(206, 182, 132, 0.28);
+  border-radius: 999px;
+  background: rgba(12, 16, 20, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  font-family: var(--prologue-ui);
+  font-size: clamp(11px, 1.05vw, 12.5px);
+  letter-spacing: 0.08em;
+  color: #f4ebd6;
+  text-shadow: 0 1px 8px rgba(4, 7, 10, 0.92);
+  opacity: 0;
+  filter: blur(4px);
+  transition: opacity 420ms ease, filter 420ms ease,
+              color var(--prologue-ink-transition),
+              background-color var(--prologue-ink-transition),
+              border-color var(--prologue-ink-transition);
+}
+
+.ts-prologue-whisper.is-on {
+  opacity: 0.95;
+  filter: blur(0);
+}
+
+.ts-prologue[data-ink-mode="dark"] .ts-prologue-whisper {
+  background: rgba(246, 240, 228, 0.88);
+  border-color: rgba(28, 38, 44, 0.26);
+  color: #162228;
+  text-shadow: 0 1px 4px rgba(246, 238, 222, 0.72);
+}
+
+.ts-prologue-counter {
+  margin-left: auto;
+  padding: 5px 13px;
+  border: 1px solid rgba(206, 182, 132, 0.34);
+  border-radius: 999px;
+  background: rgba(12, 16, 20, 0.76);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  font-family: var(--prologue-serif);
+  font-size: clamp(12px, 1.15vw, 14px);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.16em;
+  color: #f8f0dc;
+  text-shadow: 0 1px 8px rgba(4, 7, 10, 0.92);
+  opacity: 0;
+  filter: blur(4px);
+  transition: opacity 420ms ease, filter 420ms ease,
+              color var(--prologue-ink-transition),
+              background-color var(--prologue-ink-transition),
+              border-color var(--prologue-ink-transition);
+}
+
+.ts-prologue-counter.is-on {
+  opacity: 0.98;
+  filter: blur(0);
+}
+
+.ts-prologue[data-ink-mode="dark"] .ts-prologue-counter {
+  background: rgba(246, 240, 228, 0.88);
+  border-color: rgba(28, 38, 44, 0.26);
+  color: #162026;
+  text-shadow: 0 1px 4px rgba(246, 238, 222, 0.72);
+}
+
+.ts-prologue-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: rgba(206, 178, 124, 0.14);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.ts-prologue-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, rgba(178, 56, 42, 0.78), rgba(226, 198, 142, 0.9));
+  transform-origin: left center;
+}
+
+/* Serene static calligraphy scroll for reduced-motion replay */
+.ts-prologue.is-static {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  box-sizing: border-box;
+  background: radial-gradient(ellipse at 50% 35%, rgba(28, 32, 34, 0.94), rgba(12, 16, 18, 0.98));
+}
+
+.ts-prologue-static {
+  position: relative;
+  z-index: 2;
+  width: min(660px, 100%);
+  margin: auto;
+  padding: clamp(24px, 5vw, 44px);
+  border: 1px solid rgba(206, 178, 124, 0.42);
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(22, 27, 30, 0.94), rgba(14, 18, 20, 0.97));
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+  pointer-events: auto;
+  box-sizing: border-box;
+}
+
+.ts-prologue-static h2 {
+  margin: 0;
+  font: 400 clamp(28px, 4vw, 42px)/1.2 var(--prologue-brush);
+  color: #f8f0dc;
+  letter-spacing: 0.14em;
+}
+
+.ts-prologue-static p {
+  margin: 0;
+  font: 400 clamp(15px, 1.6vw, 18px)/1.85 var(--prologue-serif);
+  color: #e4d9c2;
+  letter-spacing: 0.06em;
+}
+
+.ts-prologue-static button {
+  margin-top: 8px;
+  min-height: 44px;
+  padding: 9px 28px;
+  border: 1px solid #c9ab72;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #b83c2c, #8e281d);
+  color: #fbf3e0;
+  font: 400 17px/1.3 var(--prologue-brush);
+  letter-spacing: 0.14em;
+  cursor: pointer;
+}
+
+@media (max-width: 720px) {
+  .ts-prologue-overlay {
+    inset: max(18px, env(safe-area-inset-top)) 14px max(18px, env(safe-area-inset-bottom)) 14px;
+  }
+  .ts-prologue-line {
+    font-size: clamp(19px, 5.2vw, 26px);
+    letter-spacing: 0.06em;
+  }
+  .ts-prologue-slot.is-secondary .ts-prologue-line {
+    font-size: clamp(14.5px, 3.8vw, 18px);
+  }
+  .ts-prologue-slot.is-dawn .ts-prologue-line {
+    font-size: clamp(28px, 7.6vw, 40px);
+  }
+  .ts-prologue-hero-chip {
+    padding: 4px 9px 4px 4px;
+    gap: 6px;
+  }
+  .ts-prologue-hero-ava {
+    width: 24px;
+    height: 24px;
+  }
+  .ts-prologue-bottom {
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .ts-prologue-counter {
+    margin-left: 0;
+  }
+}
+
+@media (max-height: 460px) and (orientation: landscape) {
+  .ts-prologue-overlay {
+    inset: 12px 18px 14px 18px;
+  }
+  .ts-prologue-stage[data-layout="lower"] {
+    margin-bottom: 10px;
+    gap: 8px;
+  }
+  .ts-prologue-line {
+    font-size: clamp(17px, 2.8vw, 24px);
+    line-height: 1.38;
+  }
+  .ts-prologue-hero-chip {
+    padding: 3px 8px 3px 4px;
+  }
+  .ts-prologue-hero-ava {
+    width: 22px;
+    height: 22px;
+  }
+  .ts-prologue-seal {
+    width: 50px;
+    height: 50px;
+    font-size: 22px;
+  }
+}

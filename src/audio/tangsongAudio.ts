@@ -125,6 +125,7 @@ export interface MusicController {
   setTrack(track: string): void;
   setMood(intensity: number, tension: number): void;
   setBattleBgmEnabled?(enabled: boolean): void;
+  setPrologueIsolated?(isolated: boolean): void;
   tick(lookahead?: number): void;
   nextSong(): string | null;
   fork(mixer: AudioMixerLike): MusicController;
@@ -460,6 +461,7 @@ export function createTangSongMusic(mixer: AudioMixerLike): MusicController {
   let preferMp3 = false;
   let mp3RetriedForSong = false;
   let battleBgmEnabled = true;
+  let prologueIsolated = false;
   let curIntensity = 0;
   let fadingOutEnd = false;
   let freshEntryFade = true;
@@ -494,7 +496,7 @@ export function createTangSongMusic(mixer: AudioMixerLike): MusicController {
   };
 
   const computeTargetGain = (): number => {
-    if (curTrack === 'none') return 0;
+    if (curTrack === 'none' || prologueIsolated) return 0;
     if (curTrack === 'battle') {
       if (!battleBgmEnabled) return 0;
       const combatT = Math.max(0, Math.min(1, (curIntensity - 0.15) / 0.7));
@@ -529,7 +531,7 @@ export function createTangSongMusic(mixer: AudioMixerLike): MusicController {
   };
 
   const attemptPlay = (songId: BgmTrackId) => {
-    if (!audioEl || disposed || curTrack === 'none') return;
+    if (!audioEl || disposed || curTrack === 'none' || prologueIsolated) return;
     const entryTau = freshEntryFade ? 0.75 : 0.25;
     freshEntryFade = false;
     try {
@@ -537,13 +539,21 @@ export function createTangSongMusic(mixer: AudioMixerLike): MusicController {
       if (result && typeof result.then === 'function') {
         void result
           .then(() => {
-            if (!disposed && currentSongId === songId && curTrack !== 'none') {
+            if (disposed || prologueIsolated || curTrack === 'none') {
+              try {
+                audioEl?.pause();
+              } catch {
+                /* ignore */
+              }
+              return;
+            }
+            if (currentSongId === songId) {
               needsRetry = false;
               applyMixProfile(entryTau);
             }
           })
           .catch(() => {
-            if (!disposed && curTrack !== 'none') {
+            if (!disposed && !prologueIsolated && curTrack !== 'none') {
               needsRetry = true;
             }
           });
@@ -596,14 +606,14 @@ export function createTangSongMusic(mixer: AudioMixerLike): MusicController {
   };
 
   const onEnded = () => {
-    if (disposed || curTrack === 'none') return;
+    if (disposed || curTrack === 'none' || prologueIsolated) return;
     clearTimers();
     fadingOutEnd = false;
     freshEntryFade = true;
     rampGain(0, 0.06);
     gapTimer = setTimeout(() => {
       gapTimer = null;
-      if (!disposed && curTrack !== 'none') {
+      if (!disposed && curTrack !== 'none' && !prologueIsolated) {
         startNextShuffled();
       }
     }, BGM_GAP_MS);
@@ -615,17 +625,17 @@ export function createTangSongMusic(mixer: AudioMixerLike): MusicController {
       preferMp3 = true;
       mp3RetriedForSong = true;
       audioEl.src = `/assets/audio/bgm/${currentSongId}.mp3`;
-      if (curTrack !== 'none') {
+      if (curTrack !== 'none' && !prologueIsolated) {
         attemptPlay(currentSongId);
       }
       return;
     }
     // Skip broken track cleanly instead of stalling playlist
-    if (curTrack !== 'none') {
+    if (curTrack !== 'none' && !prologueIsolated) {
       clearTimers();
       gapTimer = setTimeout(() => {
         gapTimer = null;
-        if (!disposed && curTrack !== 'none') startNextShuffled();
+        if (!disposed && curTrack !== 'none' && !prologueIsolated) startNextShuffled();
       }, 400);
     }
   };
@@ -638,7 +648,7 @@ export function createTangSongMusic(mixer: AudioMixerLike): MusicController {
       }
       return;
     }
-    if (curTrack !== 'none' && currentSongId && audioEl.paused && !audioEl.ended) {
+    if (!prologueIsolated && curTrack !== 'none' && currentSongId && audioEl.paused && !audioEl.ended) {
       attemptPlay(currentSongId);
     }
   };
@@ -719,6 +729,11 @@ export function createTangSongMusic(mixer: AudioMixerLike): MusicController {
         return;
       }
 
+      if (prologueIsolated) {
+        rampGain(0, 0.08);
+        return;
+      }
+
       if (!audioEl) {
         if (!currentSongId) startNextShuffled();
         return;
@@ -751,8 +766,36 @@ export function createTangSongMusic(mixer: AudioMixerLike): MusicController {
         applyMixProfile(0.2);
       }
     },
+    setPrologueIsolated(isolated: boolean) {
+      const next = Boolean(isolated);
+      if (disposed || prologueIsolated === next) return;
+      prologueIsolated = next;
+      clearTimers();
+      if (next) {
+        rampGain(0, 0.14);
+        if (audioEl && !audioEl.paused) {
+          const el = audioEl;
+          stopTimer = setTimeout(() => {
+            stopTimer = null;
+            if (!disposed && prologueIsolated) {
+              el.pause();
+            }
+          }, 260);
+        }
+        return;
+      }
+      if (curTrack !== 'none' && audioEl) {
+        freshEntryFade = true;
+        if (currentSongId && audioEl.src && !audioEl.ended) {
+          applyMixProfile(0.55);
+          attemptPlay(currentSongId);
+        } else {
+          startNextShuffled();
+        }
+      }
+    },
     tick(_lookahead = 0.9) {
-      if (disposed || curTrack === 'none' || !audioEl) return;
+      if (disposed || curTrack === 'none' || prologueIsolated || !audioEl) return;
       const hidden = typeof document !== 'undefined' && document.hidden;
       if (hidden || mixer.ctx?.state !== 'running') return;
       if (!audioEl.paused && Number.isFinite(audioEl.duration) && audioEl.duration > 8) {

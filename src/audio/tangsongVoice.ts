@@ -451,7 +451,10 @@ class TangSongHeroVoiceManager {
     text.textContent = `「${line}」`;
 
     pill.append(createVoiceWaveIcon(), name, text);
-    host.appendChild(pill);
+    const mountHost = host.classList.contains('sf-select')
+      ? host.querySelector<HTMLElement>('.sf-select__stage') ?? host
+      : host;
+    mountHost.appendChild(pill);
     this.activeCaption = pill;
 
     this.captionTimer = window.setTimeout(() => {
