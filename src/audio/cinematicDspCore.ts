@@ -407,10 +407,9 @@ export function createReverbIR(
 ): () => Generator<void, RawAudioData, unknown> {
   const seed = opts.seed ?? 1;
   const pre = opts.pre ?? 0;
-  const damp = opts.damp ?? 3;
-  const bright = opts.bright ?? 1;
-  const sr = opts.sr ?? 44100;
-  const early = opts.early ?? 0;
+  const damp = opts.damp ?? 3.6;
+  const bright = opts.bright ?? 0.48;
+  const sr = opts.sr ?? 48000;
   return function* () {
     const len = Math.ceil(durSec * sr);
     const channels = [new Float32Array(len), new Float32Array(len)];
@@ -419,27 +418,23 @@ export function createReverbIR(
       const buf = channels[chIdx];
       let lp1 = 0;
       let lp2 = 0;
+      let lp3 = 0;
       const preSamples = Math.floor(pre * sr);
       for (let i = preSamples; i < len; i++) {
         const u = (i - preSamples) / Math.max(1, len - preSamples);
-        const coeff = clamp(0.62 * bright * Math.exp(-damp * u) + 0.03, 0.01, 1);
+        const coeff = clamp(0.45 * bright * Math.exp(-damp * u) + 0.02, 0.01, 0.65);
         lp1 += (rng() * 2 - 1 - lp1) * coeff;
-        lp2 += (lp1 - lp2) * clamp(coeff * 1.6, 0, 1);
+        lp2 += (lp1 - lp2) * clamp(coeff * 1.4, 0, 0.75);
+        lp3 += (lp2 - lp3) * 0.35;
         buf[i] =
-          (lp2 * Math.exp(-6.2 * u) * Math.min(1, (i - preSamples) / (0.012 * sr))) / Math.sqrt(coeff);
+          (lp3 * Math.exp(-6.2 * u) * Math.min(1, (i - preSamples) / (0.018 * sr))) / Math.sqrt(coeff);
         if ((i & 16383) === 0) yield;
-      }
-      for (let tap = 0; tap < early; tap++) {
-        const pos = Math.floor((0.004 + 0.05 * Math.pow(rng(), 1.3)) * sr);
-        if (pos < len) {
-          buf[pos] += (rng() < 0.5 ? -1 : 1) * 0.5 * Math.exp(-tap * 0.12);
-        }
       }
       let xPrev = 0;
       let yPrev = 0;
       for (let i = 0; i < len; i++) {
         const x = buf[i];
-        yPrev = x - xPrev + 0.985 * yPrev;
+        yPrev = x - xPrev + 0.988 * yPrev;
         xPrev = x;
         buf[i] = yPrev;
       }
@@ -451,8 +446,8 @@ export function createReverbIR(
         if (a > maxAbs) maxAbs = a;
       }
     }
-    if (maxAbs > 0.92) {
-      const s = 0.92 / maxAbs;
+    if (maxAbs > 0.85) {
+      const s = 0.85 / maxAbs;
       for (const ch of channels) {
         for (let i = 0; i < ch.length; i++) ch[i] *= s;
       }
@@ -653,78 +648,55 @@ const FORMANT_OO = [
 type FoleyGen = (rng: () => number, variant: number) => Float32Array[] | Generator<void, Float32Array[], unknown>;
 
 const FOLEY_MAKERS: Record<string, FoleyGen> = {
-  paper: (rng, variant) => {
-    // 温润宣纸拂袖展开声（纯低中频柔和丝帛风动 + 柔包络，彻底零颗粒爆点）
+  paper: (_rng, variant) => {
+    // 温润木帛共振展开声：纯谐波拂掠与木腔共鸣，零白/粉噪
     const [buf] = allocBuffers(0.42);
-    const env = (u: number) => Math.sin(Math.PI * Math.pow(u, 0.72)) * expDecay(u, 1.4);
-    addNoise(buf, rng, 0, 0.36, 'bp', (u) => 520 + 680 * Math.sin(Math.PI * u) + variant * 30, 0.65, (u) => 0.42 * env(u));
-    addNoise(buf, rng, 0.01, 0.32, 'lp', (u) => 420 - 160 * u, 0.6, (u) => 0.32 * env(u));
-    return normalizeBuffer([buf], 0.85, { fade: 0.08 });
+    const fBase = 165 + variant * 14;
+    addSweep(buf, 0, 0.36, (u) => fBase * (0.9 + 0.45 * Math.sin(Math.PI * u)), (u) => 0.45 * Math.sin(Math.PI * u) * expDecay(u, 1.8));
+    addModal(buf, fBase * 1.5, 0.24, 0.11, { atk: 0.02 });
+    return normalizeBuffer([buf], 0.72, { fade: 0.09 });
   },
-  _crease: (rng, variant) => {
+  _crease: (_rng, variant) => {
     const [buf] = allocBuffers(0.42);
-    const env = (u: number) => Math.sin(Math.PI * u) * expDecay(u, 1.8);
-    addNoise(buf, rng, 0, 0.24, 'bp', (u) => 480 + 760 * u + variant * 25, 0.75, (u) => 0.48 * env(u));
-    addModal(buf, 220 + variant * 20, 0.22, 0.09, { at: 0.14, atk: 0.012 });
-    return normalizeBuffer([buf], 0.85, { fade: 0.08 });
+    const fBase = 185 + variant * 16;
+    addSweep(buf, 0, 0.32, (u) => fBase * (1 + 0.35 * u), (u) => 0.42 * Math.sin(Math.PI * u) * expDecay(u, 1.9));
+    addModal(buf, 220 + variant * 20, 0.26, 0.09, { at: 0.1, atk: 0.016 });
+    return normalizeBuffer([buf], 0.72, { fade: 0.09 });
   },
-  _page: (rng, variant) => {
-    const [buf] = allocBuffers(0.16);
-    const env = (u: number) => Math.sin(Math.PI * Math.pow(u, 0.65));
-    addNoise(buf, rng, 0, 0.12, 'bp', (u) => 680 + 540 * (1 - u), 0.7, (u) => 0.55 * env(u));
-    addModal(buf, 260 + variant * 18, 0.16, 0.04, { atk: 0.008 });
-    return normalizeBuffer([buf], 0.85, { fade: 0.04 });
+  _page: (_rng, variant) => {
+    const [buf] = allocBuffers(0.2);
+    addModal(buf, 240 + variant * 18, 0.24, 0.06, { atk: 0.012 });
+    addModal(buf, 360 + variant * 22, 0.12, 0.04, { at: 0.02, atk: 0.014 });
+    return normalizeBuffer([buf], 0.68, { fade: 0.05 });
   },
-  whoosh: (rng) => {
+  whoosh: (_rng) => {
+    // 纯丝绒低中频管弦涌动（无宽带噪声嘶声）
     const [chL, chR] = allocBuffers(0.95, 2);
-    const peak = 0.46 + rng() * 0.1;
-    const env = (u: number) => {
-      const s = u < peak ? smoothstep01(u / peak) : smoothstep01((1 - u) / (1 - peak));
-      return s * s;
-    };
-    const cutoff = (u: number) =>
-      240 +
-      1350 * Math.pow(u < peak ? smoothstep01(u / peak) : smoothstep01((1 - u) / (1 - peak)), 1.6) * (u < peak ? 1 : 0.8) +
-      180 * u;
-    addNoise(chL, rng, 0, 0.9, 'bp', cutoff, 0.8, (u) => env(u) * (1.25 - u * 0.9));
-    addNoise(chR, rng, 0.015, 0.9, 'bp', (u) => cutoff(u) * 1.05, 0.8, (u) => env(u) * (0.45 + u * 0.9));
-    for (const ch of [chL, chR]) {
-      addNoise(ch, rng, 0, 0.9, 'lp', (u) => 150 + 150 * env(u), 0.7, (u) => env(u) * 0.7);
-    }
-    return normalizeBuffer([chL, chR], 1);
+    const env = (u: number) => Math.sin(Math.PI * Math.pow(u, 0.85)) ** 2;
+    addSweep(chL, 0, 0.9, (u) => harmonic(2) * (0.94 + 0.14 * Math.sin(Math.PI * u)), (u) => 0.55 * env(u));
+    addSweep(chL, 0.01, 0.88, (u) => harmonic(4) * (1.0 + 0.08 * u), (u) => 0.28 * env(u));
+    addSweep(chR, 0.02, 0.9, (u) => harmonic(3) * (0.96 + 0.12 * Math.sin(Math.PI * u)), (u) => 0.48 * env(u));
+    addSweep(chR, 0.015, 0.88, (u) => harmonic(2), (u) => 0.42 * env(u));
+    return normalizeBuffer([chL, chR], 0.76, { fade: 0.14 });
   },
   thud: (rng) => {
+    // 沉厚战鼓蒙皮低击：零噪声、零削波
     const [buf] = allocBuffers(0.6);
-    addSweep(buf, 0, 0.5, (u) => 42 + 38 * expDecay(u, 14), (u) => expDecay(u, 6) * Math.min(1, u * 90));
-    addModal(buf, 112 + rng() * 10, 0.38, 0.16, { atk: 0.003 });
-    addModal(buf, 194 + rng() * 16, 0.18, 0.09, { atk: 0.002 });
-    addNoise(buf, rng, 0, 0.07, 'lp', (u) => lerp(1200, 180, u), 0.7, (u) => 0.48 * expDecay(u, 4));
-    return normalizeBuffer([buf], 1);
+    addSweep(buf, 0, 0.48, (u) => 42 + 44 * expDecay(u, 12), (u) => expDecay(u, 6) * smoothstep01(Math.min(1, u * 45)));
+    addModal(buf, 110 + rng() * 8, 0.36, 0.18, { atk: 0.008 });
+    addModal(buf, 188 + rng() * 12, 0.16, 0.1, { atk: 0.008 });
+    return normalizeBuffer([buf], 0.84, { fade: 0.1 });
   },
-  wave: function* (rng) {
+  wave: () => {
+    // 温润江潮低吟（纯 D 调泛音浪涌，彻底移除高频 AM 噪声）
     const [chL, chR] = allocBuffers(3.2, 2);
     const env = (u: number) =>
-      u < 0.38 ? Math.pow(smoothstep01(u / 0.38), 1.6) : Math.pow(1 - (u - 0.38) / (1 - 0.38), 2.1);
-    for (const [ch, delay] of [
-      [chL, 0],
-      [chR, 0.04],
-    ] as const) {
-      addNoise(ch, rng, delay, 3.1, 'lp', (u) => 170 + 1350 * env(u), 0.6, (u) => env(u));
-      yield;
-      addNoise(
-        ch,
-        rng,
-        delay + 0.22,
-        2.8,
-        'bp',
-        (u) => 3100 - 1200 * u,
-        0.7,
-        (u) => 0.14 * Math.pow(env(u), 1.4) * (0.7 + 0.3 * Math.sin(u * 55 + delay * 40)),
-      );
-      yield;
-      addNoise(ch, rng, 0, 2.9, 'lp', () => 125, 0.7, (u) => 0.9 * env(u));
-    }
-    return normalizeBuffer([chL, chR], 1, { fade: 0.2 });
+      u < 0.4 ? Math.pow(smoothstep01(u / 0.4), 1.5) : Math.pow(1 - (u - 0.4) / 0.6, 1.8);
+    addSweep(chL, 0, 3.05, (u) => harmonic(2) * (0.98 + 0.03 * env(u)), (u) => 0.72 * env(u));
+    addSweep(chL, 0.06, 2.95, () => harmonic(4), (u) => 0.26 * env(u));
+    addSweep(chR, 0.04, 3.05, (u) => harmonic(3) * (0.99 + 0.02 * env(u)), (u) => 0.48 * env(u));
+    addSweep(chR, 0.08, 2.95, () => harmonic(2), (u) => 0.62 * env(u));
+    return normalizeBuffer([chL, chR], 0.76, { fade: 0.28 });
   },
   sub: () => {
     const [buf] = allocBuffers(1.9);
@@ -732,14 +704,14 @@ const FOLEY_MAKERS: Record<string, FoleyGen> = {
       buf,
       0,
       1.85,
-      (u) => harmonic(1) * (1 + 0.15 * Math.sin(Math.PI * u) ** 2),
+      (u) => harmonic(1) * (1 + 0.12 * Math.sin(Math.PI * u) ** 2),
       (u) => Math.sin(Math.PI * Math.pow(u, 0.55)) ** 2,
     );
     addSweep(buf, 0, 1.85, () => harmonic(2), (u) => 0.38 * Math.sin(Math.PI * Math.pow(u, 0.6)) ** 2);
     addSweep(buf, 0, 1.85, () => harmonic(3), (u) => 0.1 * Math.sin(Math.PI * Math.pow(u, 0.65)) ** 2);
-    return normalizeBuffer([buf], 1, { fade: 0.2 });
+    return normalizeBuffer([buf], 0.86, { fade: 0.24 });
   },
-  boom: function* (rng) {
+  boom: () => {
     const [chL, chR] = allocBuffers(2.3, 2);
     for (const [ch, detune] of [
       [chL, 1],
@@ -749,29 +721,22 @@ const FOLEY_MAKERS: Record<string, FoleyGen> = {
         ch,
         0,
         2.2,
-        (u) => (36.7 + 44 * expDecay(u, 40)) * detune,
-        (u) => expDecay(u, 3.1) * Math.min(1, u * 240),
+        (u) => (36.7 + 40 * expDecay(u, 36)) * detune,
+        (u) => expDecay(u, 3.0) * smoothstep01(Math.min(1, u * 90)),
       );
       addSweep(
         ch,
         0,
         1.1,
-        (u) => (73.4 + 28 * expDecay(u, 22)) * detune,
-        (u) => 0.6 * expDecay(u, 4.2) * Math.min(1, u * 160),
+        (u) => (73.4 + 24 * expDecay(u, 22)) * detune,
+        (u) => 0.56 * expDecay(u, 4.0) * smoothstep01(Math.min(1, u * 75)),
       );
-      addModal(ch, harmonic(3) * detune, 0.32, 0.7, { atk: 0.012 });
-      addModal(ch, harmonic(4.5) * detune, 0.14, 0.45, { atk: 0.01 });
-      yield;
-      addNoise(ch, rng, 0, 1.8, 'lp', (u) => 85 + 520 * expDecay(u, 6), 0.6, (u) => 0.78 * expDecay(u, 3.4));
-      yield;
-      addNoise(ch, rng, 0, 0.1, 'lp', (u) => lerp(1500, 280, u), 0.7, (u) => 0.3 * expDecay(u, 3));
+      addModal(ch, harmonic(3) * detune, 0.34, 0.65, { atk: 0.015 });
+      addModal(ch, harmonic(4.5) * detune, 0.14, 0.45, { atk: 0.015 });
     }
-    for (const ch of [chL, chR]) {
-      for (let i = 0; i < ch.length; i++) ch[i] = Math.tanh(ch[i] * 1.65);
-    }
-    return normalizeBuffer([chL, chR], 1, { fade: 0.2 });
+    return normalizeBuffer([chL, chR], 0.84, { fade: 0.24 });
   },
-  slam: function* (rng) {
+  slam: () => {
     const [chL, chR] = allocBuffers(2.5, 2);
     for (const [ch, detune] of [
       [chL, 1],
@@ -781,41 +746,22 @@ const FOLEY_MAKERS: Record<string, FoleyGen> = {
         ch,
         0,
         1.8,
-        (u) => (38 + 68 * expDecay(u, 34)) * detune,
-        (u) => 1.1 * expDecay(u, 4) * Math.min(1, u * 400),
+        (u) => (38 + 56 * expDecay(u, 30)) * detune,
+        (u) => expDecay(u, 3.6) * smoothstep01(Math.min(1, u * 110)),
       );
-      addModal(ch, 96 * detune, 0.68, 0.6, { atk: 0.002 });
-      addModal(ch, 158 * detune, 0.46, 0.42, { atk: 0.002 });
-      addModal(ch, 240 * detune, 0.28, 0.28, { atk: 0.0015 });
-      yield;
-      addNoise(
-        ch,
-        rng,
-        0,
-        0.16,
-        'lp',
-        (u) => 460 + 2600 * expDecay(u, 5),
-        0.6,
-        (u) => 0.85 * expDecay(u, 4.5) * Math.min(1, u * 120),
-      );
-      yield;
-      addNoise(ch, rng, 0.02, 2.2, 'lp', (u) => 105 + 820 * expDecay(u, 7), 0.6, (u) => 0.5 * expDecay(u, 3.6));
-      yield;
+      addModal(ch, 96 * detune, 0.62, 0.58, { atk: 0.008 });
+      addModal(ch, 158 * detune, 0.4, 0.4, { atk: 0.008 });
+      addModal(ch, 232 * detune, 0.22, 0.26, { atk: 0.008 });
     }
-    for (const ch of [chL, chR]) {
-      for (let i = 0; i < ch.length; i++) ch[i] = Math.tanh(ch[i] * 1.15);
-    }
-    return normalizeBuffer([chL, chR], 0.94, { fade: 0.3 });
+    return normalizeBuffer([chL, chR], 0.84, { fade: 0.32 });
   },
   snap: (rng) => {
     const [buf] = allocBuffers(0.14);
-    addNoise(buf, rng, 0, 0.012, 'bp', () => 1850, 0.7, (u) => expDecay(u, 4));
-    addModal(buf, 760 + rng() * 90, 0.38, 0.03, { atk: 6e-4 });
-    addModal(buf, 1380 + rng() * 140, 0.22, 0.02);
-    addNoise(buf, rng, 0.004, 0.06, 'bp', () => 1200, 0.9, (u) => 0.2 * expDecay(u, 5));
-    return normalizeBuffer([buf], 1);
+    addModal(buf, 540 + rng() * 50, 0.34, 0.036, { atk: 0.004 });
+    addModal(buf, 880 + rng() * 70, 0.18, 0.024, { atk: 0.004 });
+    return normalizeBuffer([buf], 0.72, { fade: 0.04 });
   },
-  riser: function* (rng) {
+  riser: function* () {
     const [chL, chR] = allocBuffers(2.3, 2);
     for (const [ch, detune] of [
       [chL, 1],
@@ -826,32 +772,22 @@ const FOLEY_MAKERS: Record<string, FoleyGen> = {
           ch,
           0,
           2.2,
-          (u) => harmonic(4) * detune * Math.pow(2, (s + u * 1.2) % 5) * (1 + 0.002 * s),
+          (u) => harmonic(4) * detune * Math.pow(2, (s + u * 1.1) % 4.5) * (1 + 0.002 * s),
           (u) => {
-            const r = ((s + u * 1.2) % 5) / 5;
+            const r = ((s + u * 1.1) % 4.5) / 4.5;
             return (
-              (0.22 *
+              (0.24 *
                 Math.sin(Math.PI * r) ** 2 *
                 Math.pow(u, 1.7) *
-                (u > 0.97 ? (1 - u) / 0.03 : 1)) /
+                (u > 0.94 ? (1 - u) / 0.06 : 1)) /
               (1 + r * 2.4)
             );
           },
         );
         yield;
       }
-      addNoise(
-        ch,
-        rng,
-        0,
-        2.2,
-        'bp',
-        (u) => 280 * Math.pow(7.5, u),
-        1.1,
-        (u) => 0.2 * Math.pow(u, 2.4) * (u > 0.97 ? (1 - u) / 0.03 : 1),
-      );
     }
-    return normalizeBuffer([chL, chR], 1);
+    return normalizeBuffer([chL, chR], 0.78, { fade: 0.18 });
   },
 };
 
@@ -866,7 +802,7 @@ function* makeKarplusPluck(freq: number, seed: number): Generator<void, RawAudio
   const ringLen = N + 1;
   let lp = 0;
   for (let i = 0; i < ringLen; i++) {
-    lp += (rng() * 2 - 1 - lp) * 0.4;
+    lp += (rng() * 2 - 1 - lp) * 0.22;
     ring[i] = lp;
   }
   const combOffset = Math.floor(N * 0.19);
@@ -888,33 +824,23 @@ function* makeKarplusPluck(freq: number, seed: number): Generator<void, RawAudio
     if ((i & 8191) === 0) yield;
   }
   const body = new SVF(205, 1.6);
-  const airLp = new SVF(2800, 0.6);
+  const airLp = new SVF(1950, 0.6);
   for (let i = 0; i < buf.length; i++) {
     body.run(buf[i]);
-    buf[i] = airLp.run(buf[i] + body.bp * 0.78) * Math.min(1, i / 48);
+    buf[i] = airLp.run(buf[i] + body.bp * 0.78) * Math.min(1, i / 96);
   }
   normalizeBuffer([buf], 0.34, { fade: 0.5 });
   return { ch: [buf], sr: 48000 };
 }
 
-function* makeRipLoop(): Generator<void, RawAudioData, unknown> {
-  // 顺滑丝绸风切循环（去除随机脉冲爆音，改为平滑低中频过滤风声）
-  const rng = xorshift32(35);
-  const len = 3 * 48000;
+function makeRipLoop(): RawAudioData {
+  // 纯净弦鸣丝绸尾韵循环（无噪声、无缝衔接）
+  const len = 2 * 48000;
   const [chL, chR] = [new Float32Array(len), new Float32Array(len)];
-  addNoise(chL, rng, 0, 2.98, 'bp', (u) => 560 + 420 * Math.sin(u * Math.PI * 2), 0.75, (u) => 0.35 + 0.15 * Math.sin(u * TAU * 2));
-  yield;
-  addNoise(chR, rng, 0, 2.98, 'bp', (u) => 620 + 380 * Math.cos(u * Math.PI * 2), 0.75, (u) => 0.35 + 0.15 * Math.cos(u * TAU * 2));
-  yield;
-  const xfade = 3200;
-  for (const ch of [chL, chR]) {
-    for (let i = 0; i < xfade; i++) {
-      const u = i / xfade;
-      ch[len - xfade + i] =
-        ch[len - xfade + i] * Math.cos((u * Math.PI) / 2) + ch[xfade - i] * Math.sin((u * Math.PI) / 2);
-    }
-  }
-  normalizeBuffer([chL, chR], 0.42, { fade: 0 });
+  const env = (u: number) => 0.55 + 0.35 * Math.sin(u * TAU);
+  addSweep(chL, 0, 1.98, () => harmonic(4), env);
+  addSweep(chR, 0, 1.98, () => harmonic(6), env);
+  normalizeBuffer([chL, chR], 0.22, { fade: 0.06 });
   return { ch: [chL, chR], sr: 48000 };
 }
 
@@ -923,11 +849,11 @@ export function createTangSongCinemaBank(): CinemaBank {
 
   recipes['ir.room'] = {
     prio: 0.1,
-    make: createReverbIR(0.55, { seed: 72, pre: 0.004, damp: 2.0, bright: 0.8, early: 14, sr: 44100 }),
+    make: createReverbIR(0.55, { seed: 72, pre: 0.004, damp: 3.4, bright: 0.45, sr: 48000 }),
   };
   recipes['ir.hall'] = {
     prio: 0.2,
-    make: createReverbIR(4.6, { seed: 71, pre: 0.022, damp: 3.2, bright: 0.85, sr: 44100 }),
+    make: createReverbIR(3.8, { seed: 71, pre: 0.022, damp: 3.8, bright: 0.48, sr: 48000 }),
   };
 
   for (const [name, spec] of Object.entries(FOLEY_VARIANT_COUNTS)) {
@@ -975,25 +901,26 @@ export function createTangSongCinemaBank(): CinemaBank {
   recipes['pad.room'] = {
     prio: 0.35,
     make: () =>
-      synthNoisePad(
-        (freq) =>
-          freq < 28
-            ? 0
-            : (1 / Math.pow(freq, 1.05) / (1 + (freq / 900) ** 2)) *
-              (1 + 0.8 * Math.exp(-(((freq - 210) / 60) ** 2))),
-        { seed: 33, N: 1 << 16, sr: 32000 },
-      ),
+      synthPad({
+        f: harmonic(2),
+        parts: [[1, 0.7, 10], [2, 0.25, 12]],
+        bw: 12,
+        seed: 33,
+        mono: 200,
+        N: 1 << 16,
+        rms: 0.06,
+      }),
   };
   recipes['pad.low'] = {
     prio: 0.45,
     make: () =>
       synthPad({
         f: harmonic(2),
-        parts: harmonicPartials(26, (n) => Math.pow(n, -1.25) / (1 + (n * harmonic(2) / 900) ** 2)),
-        bw: 16,
+        parts: harmonicPartials(20, (n) => Math.pow(n, -1.35) / (1 + (n * harmonic(2) / 820) ** 2)),
+        bw: 14,
         seed: 12,
-        mono: 140,
-        N: 1 << 17,
+        mono: 160,
+        N: 1 << 16,
       }),
   };
   recipes['pad.warm'] = {
@@ -1001,10 +928,10 @@ export function createTangSongCinemaBank(): CinemaBank {
     make: () =>
       synthPad({
         f: harmonic(4),
-        parts: harmonicPartials(16, (n) => Math.pow(n, -1.7) / (1 + (n * harmonic(4) / 1500) ** 2)),
-        bw: 20,
+        parts: harmonicPartials(14, (n) => Math.pow(n, -1.7) / (1 + (n * harmonic(4) / 1350) ** 2)),
+        bw: 16,
         seed: 13,
-        N: 1 << 17,
+        N: 1 << 16,
       }),
   };
   recipes['pad.strings'] = {
@@ -1013,33 +940,51 @@ export function createTangSongCinemaBank(): CinemaBank {
       synthPad({
         f: harmonic(6),
         parts: harmonicPartials(
-          34,
+          26,
           (n) =>
-            (Math.pow(n, -1.15) * (1 + 0.7 * Math.exp(-(((n * harmonic(6) - 480) / 260) ** 2)))) /
-            (1 + (n * harmonic(6) / 3400) ** 2),
+            (Math.pow(n, -1.25) * (1 + 0.6 * Math.exp(-(((n * harmonic(6) - 460) / 240) ** 2)))) /
+            (1 + (n * harmonic(6) / 2400) ** 2),
         ),
-        bw: 26,
+        bw: 18,
         seed: 11,
-        N: 1 << 17,
+        N: 1 << 16,
       }),
   };
   recipes['pad.brown'] = {
     prio: 0.85,
-    make: () => synthNoisePad((freq) => (freq < 24 ? 0 : 1 / freq), { seed: 32, N: 1 << 16 }),
+    make: () =>
+      synthPad({
+        f: harmonic(1),
+        parts: [[1, 1, 8], [2, 0.45, 10], [3, 0.14, 12]],
+        bw: 10,
+        seed: 32,
+        mono: 240,
+        N: 1 << 16,
+        rms: 0.075,
+      }),
   };
   recipes['pad.pink'] = {
     prio: 0.95,
-    make: () => synthNoisePad((freq) => (freq < 20 ? 0 : 1 / Math.sqrt(freq)), { seed: 31, N: 1 << 16 }),
+    make: () =>
+      synthPad({
+        f: harmonic(2),
+        parts: [[1, 0.8, 12], [2, 0.45, 14], [3, 0.2, 14]],
+        bw: 14,
+        seed: 31,
+        mono: 160,
+        N: 1 << 16,
+        rms: 0.065,
+      }),
   };
   recipes['pad.choir'] = {
     prio: 1.3,
     make: () =>
       synthPad({
         f: harmonic(6),
-        parts: harmonicPartials(24, formantEnvelope(harmonic(6), FORMANT_CHOIR)),
-        bw: 32,
+        parts: harmonicPartials(20, (n) => formantEnvelope(harmonic(6), FORMANT_CHOIR)(n) / (1 + (n * harmonic(6) / 2400) ** 2)),
+        bw: 20,
         seed: 14,
-        N: 1 << 17,
+        N: 1 << 16,
       }),
   };
   recipes['pad.oo'] = {
@@ -1047,35 +992,38 @@ export function createTangSongCinemaBank(): CinemaBank {
     make: () =>
       synthPad({
         f: harmonic(8),
-        parts: harmonicPartials(14, formantEnvelope(harmonic(8), FORMANT_OO)),
-        bw: 34,
+        parts: harmonicPartials(12, (n) => formantEnvelope(harmonic(8), FORMANT_OO)(n) / (1 + (n * harmonic(8) / 2200) ** 2)),
+        bw: 20,
         seed: 15,
-        N: 1 << 17,
+        N: 1 << 16,
       }),
   };
   recipes['pad.air'] = {
     prio: 1.7,
     make: () =>
       synthPad({
-        f: harmonic(12),
+        f: harmonic(8),
         parts: [
-          [1, 1, 60],
-          [2, 0.5, 90],
-          [3, 0.22, 110],
-          [4, 0.16, 130],
-          [6, 0.07, 150],
+          [1, 0.8, 14],
+          [1.5, 0.38, 14],
+          [2, 0.18, 16],
         ],
-        bw: 80,
+        bw: 14,
         seed: 19,
         N: 1 << 16,
+        rms: 0.06,
       }),
   };
   recipes['pad.hiss'] = {
     prio: 1.9,
     make: () =>
-      synthNoisePad((freq) => (freq < 300 ? 0 : Math.exp(-(((freq - 3200) / 2400) ** 2)) + 0.1), {
+      synthPad({
+        f: harmonic(4),
+        parts: [[1, 0.7, 12], [2, 0.25, 14]],
+        bw: 12,
         seed: 34,
         N: 1 << 16,
+        rms: 0.05,
       }),
   };
   recipes['pad.sine'] = {
@@ -1259,33 +1207,18 @@ export function createCinematicEngine(ctx: AudioContext, bank: CinemaBank): Cine
 
   const sum = makeGain(1);
   const comp = ctx.createDynamicsCompressor();
-  const makeup = makeGain(0.78);
-  const shaper = ctx.createWaveShaper();
+  const makeup = makeGain(0.76);
   const master = makeGain(1);
 
-  comp.threshold.value = -10;
-  comp.knee.value = 14;
-  comp.ratio.value = 2.4;
-  comp.attack.value = 0.012;
-  comp.release.value = 0.3;
-
-  {
-    const curve = new Float32Array(4097);
-    const knee = 0.55;
-    const ceil = 0.88;
-    for (let i = 0; i < 4097; i++) {
-      const x = (i / 4096) * 2 - 1;
-      const ax = Math.abs(x);
-      const shaped = ax < knee ? ax : knee + (ceil - knee) * Math.tanh((ax - knee) / (ceil - knee));
-      curve[i] = Math.sign(x) * shaped;
-    }
-    shaper.curve = curve;
-  }
+  comp.threshold.value = -8;
+  comp.knee.value = 18;
+  comp.ratio.value = 2.0;
+  comp.attack.value = 0.015;
+  comp.release.value = 0.32;
 
   sum.connect(comp);
   comp.connect(makeup);
-  makeup.connect(shaper);
-  shaper.connect(master);
+  makeup.connect(master);
   master.connect(ctx.destination);
 
   const bedBus = makeGain(1);
@@ -1298,7 +1231,7 @@ export function createCinematicEngine(ctx: AudioContext, bank: CinemaBank): Cine
   let hallReady = false;
   let roomReady = false;
   const activeSources = new Set<AudioBufferSourceNode>();
-  const activeNodes = new Set<AudioNode>([sum, comp, makeup, shaper, master, bedBus, hitBus, trBus, hallSend, roomSend]);
+  const activeNodes = new Set<AudioNode>([sum, comp, makeup, master, bedBus, hitBus, trBus, hallSend, roomSend]);
 
   const hold = (param: AudioParam, at: number) => {
     try {
@@ -1530,9 +1463,11 @@ export function createCinematicEngine(ctx: AudioContext, bank: CinemaBank): Cine
       for (let i = 0; i < spec.variants && !rawData; i++) {
         rawData = bank.getRaw(`hit.${name}.${i}`);
       }
-      if (!rawData) rawData = bank.syncRaw(key);
+      if (!rawData) {
+        bank.need(key);
+        return null;
+      }
     }
-    if (!rawData) return null;
     return play(getAudioBufferForContext(ctx, rawData, false), at, opts);
   };
 
@@ -1549,9 +1484,11 @@ export function createCinematicEngine(ctx: AudioContext, bank: CinemaBank): Cine
       }
     }
     const key = `ins.pluck.${bestOct}`;
-    let rawData = bank.getRaw(key);
-    if (!rawData) rawData = bank.syncRaw(key);
-    if (!rawData) return null;
+    const rawData = bank.getRaw(key);
+    if (!rawData) {
+      bank.need(key);
+      return null;
+    }
     return play(getAudioBufferForContext(ctx, rawData, false), at, {
       ...opts,
       rate: freq / harmonic(bestOct),

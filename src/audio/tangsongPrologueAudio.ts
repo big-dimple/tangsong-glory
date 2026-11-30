@@ -35,7 +35,6 @@ const INTERACTIVE_PLUCK_HZ = [
 ] as const;
 
 interface ScoreVoices {
-  riverLow: PadVoiceHandle;
   low: PadVoiceHandle;
   warm: PadVoiceHandle;
   strL: PadVoiceHandle;
@@ -43,7 +42,6 @@ interface ScoreVoices {
   choirL: PadVoiceHandle;
   choirR: PadVoiceHandle;
   lineSine: PadVoiceHandle;
-  lineAir: PadVoiceHandle;
   dawnBass: PadVoiceHandle;
   dawnWarm4: PadVoiceHandle;
   dawnWarm6: PadVoiceHandle;
@@ -78,7 +76,7 @@ export class TangSongPrologueAudio {
     try {
       const bank = getSharedCinemaBank();
       warmSharedCinemaBank();
-      // Prioritize Act I warm beds + reverb IRs immediately (no noise hiss layers!)
+      // Prioritize Act I warm beds + reverb IRs immediately (100% pure harmonic pads, zero static noise layers)
       for (const key of [
         'ir.room',
         'pad.low',
@@ -87,7 +85,6 @@ export class TangSongPrologueAudio {
         'hit.thud.0',
         'hit.slam.0',
         'ir.hall',
-        'pad.brown',
         'pad.strings',
         'hit.wave.0',
         'ins.pluck.4',
@@ -96,7 +93,7 @@ export class TangSongPrologueAudio {
         bank.need(key);
       }
 
-      const ctx = new AC({ latencyHint: 'interactive' });
+      const ctx = new AC({ latencyHint: 'playback' });
       this.ctx = ctx;
       if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
 
@@ -105,15 +102,14 @@ export class TangSongPrologueAudio {
 
       const now = ctx.currentTime;
       engine.master.gain.setValueAtTime(0, now);
-      engine.master.gain.linearRampToValueAtTime(this.baseGain * 0.92, now + 0.75);
+      engine.master.gain.linearRampToValueAtTime(this.baseGain * 0.85, now + 0.75);
 
       engine.ready(1); // Attach room IR if already synthesized
 
-      const bedGroup = engine.group(engine.bedBus, { gain: 1, mid: 0.2, wet: 0.54, room: 0.14 });
+      const bedGroup = engine.group(engine.bedBus, { gain: 1, mid: 0.18, wet: 0.42, room: 0.08 });
       this.bedGroup = bedGroup;
 
       this.voices = {
-        riverLow: engine.pad('brown', 1, { g: 0, atk: 1.5, lp: 210, to: bedGroup.dry, drift: 0.14 }),
         low: engine.pad('low', harmonic(2), { g: 0.08, atk: 1.2, lp: 300, to: bedGroup.mid, drift: 0.12 }),
         warm: engine.pad('warm', harmonic(4), { g: 0.04, atk: 1.4, lp: 420, pan: -0.15, to: bedGroup.wet, drift: 0.15 }),
         strL: engine.pad('strings', harmonic(6), { g: 0, atk: 1.8, lp: 700, pan: -0.34, to: bedGroup.wet, drift: 0.18 }),
@@ -121,7 +117,6 @@ export class TangSongPrologueAudio {
         choirL: engine.pad('choir', harmonic(6), { g: 0, atk: 1.8, lp: 900, pan: -0.26, to: bedGroup.wet, drift: 0.2 }),
         choirR: engine.pad('choir', harmonic(9), { g: 0, atk: 2.0, lp: 1050, pan: 0.28, to: bedGroup.wet, drift: 0.22 }),
         lineSine: engine.pad('sine', harmonic(6), { g: 0, atk: 0.35, to: bedGroup.mid, drift: 0.06 }),
-        lineAir: engine.pad('air', harmonic(12), { g: 0, atk: 0.5, lp: 980, to: bedGroup.wet, drift: 0.2 }),
         dawnBass: engine.pad('low', harmonic(2), { g: 0, atk: 1.4, lp: 420, to: bedGroup.mid, drift: 0.12 }),
         dawnWarm4: engine.pad('warm', harmonic(4), { g: 0, atk: 1.5, lp: 800, pan: -0.2, to: bedGroup.wet, drift: 0.16 }),
         dawnWarm6: engine.pad('warm', harmonic(6), { g: 0, atk: 1.6, lp: 1100, pan: 0.25, to: bedGroup.wet, drift: 0.16 }),
@@ -137,7 +132,6 @@ export class TangSongPrologueAudio {
         for (const key of [
           'pad.choir',
           'pad.oo',
-          'pad.air',
           'pad.sine',
           'hit.boom.0',
           'hit.snap.0',
@@ -191,19 +185,16 @@ export class TangSongPrologueAudio {
         const holdScale = lerp(1, 0.62, clamp(holdWeight));
 
         if (tSec < 6.2) {
-          // Act I: Warm D2 harmonic anchor -> gentle river stir (zero static hiss)
+          // Act I: Warm D2 harmonic anchor -> gentle orchestral strings (100% pure harmonic, zero static)
           const inWash = smoothstep(1.9, 4.6, tSec);
           const intoRiver = smoothstep(4.8, 6.2, tSec);
           v.low.set(lerp(0.09, 0.23, inWash), 0.8).cut(lerp(280, 480, inWash) * holdScale, 0.8);
           v.warm.set(lerp(0.05, 0.16, inWash), 0.9).cut(lerp(420, 760, inWash) * holdScale, 0.8);
-          v.riverLow.set(intoRiver * 0.04, 1.0).cut(210 * holdScale, 0.8);
-          v.strL.set(intoRiver * 0.08, 1.2);
-          v.strR.set(intoRiver * 0.05, 1.2);
+          v.strL.set(intoRiver * 0.09, 1.2);
+          v.strR.set(intoRiver * 0.06, 1.2);
         } else if (tSec < 13.8) {
-          // Act II: Vast Song river scroll — warm low-mid strings & subtle river depth
+          // Act II: Vast Song river scroll — warm low-mid strings & choir pad
           const span = smoothstep(6.2, 12.6, tSec);
-          const dusk = smoothstep(12.2, 13.8, tSec);
-          v.riverLow.set(lerp(0.045, 0.025, dusk), 0.9).cut(lerp(210, 170, dusk) * holdScale, 0.9);
           v.low.set(0.24, 0.9).cut(lerp(480, 620, span) * holdScale, 0.9);
           v.warm.set(0.18, 0.9).cut(lerp(760, 1080, span) * holdScale, 0.9);
           v.strL.set(lerp(0.10, 0.16, span), 1.0).cut(lerp(760, 1450, span) * holdScale, 0.9);
@@ -212,7 +203,6 @@ export class TangSongPrologueAudio {
         } else if (tSec < 21.8) {
           // Act III: Nocturnal Wuxia rupture -> six heroes ignite orchestral choir & deep strings
           const arc = smoothstep(13.8, 20.6, tSec);
-          v.riverLow.set(0.03, 0.8).cut(180 * holdScale, 0.7);
           v.low.set(lerp(0.24, 0.30, arc), 0.8).cut(lerp(560, 740, arc) * holdScale, 0.7);
           v.warm.set(0.22, 0.8).cut(lerp(960, 1450, arc) * holdScale, 0.7);
           v.strL.set(lerp(0.16, 0.24, arc), 0.7).cut(lerp(1300, 2300, arc) * holdScale, 0.7);
@@ -222,25 +212,21 @@ export class TangSongPrologueAudio {
         } else if (tSec < 24.4) {
           // Act IV: Line collapse & breath silence — sweep filters down into a hushed glowing thread
           const preBead = smoothstep(23.7, 24.4, tSec);
-          v.riverLow.set(0.0, 0.35).cut(130, 0.3);
           v.low.set(0.06, 0.35).cut(150, 0.3);
           v.warm.set(0.03, 0.35).cut(180, 0.3);
           v.strL.set(0.0, 0.3).cut(240, 0.3);
           v.strR.set(0.0, 0.3).cut(240, 0.3);
           v.choirL.set(0.0, 0.3);
           v.choirR.set(0.0, 0.3);
-          v.lineSine.set(lerp(0.065, 0.08, preBead), 0.25);
-          v.lineAir.set(0.035, 0.35).cut(lerp(900, 1250, preBead) * holdScale, 0.3);
+          v.lineSine.set(lerp(0.065, 0.085, preBead), 0.25);
         } else {
           // Act V: Cat's-eye Daybreak sunrise chord + subtle fade into Hero Select
           const localT = tSec - 24.4;
           const tailFade = 1 - smoothstep(27.8, 30.0, tSec);
           const swellLP = lerp(340, 3200, smoothstep(0.0, 1.85, localT)) * lerp(1, 0.48, smoothstep(2.4, 5.6, localT)) * holdScale;
           v.lineSine.set(0, 0.28);
-          v.lineAir.set(0.02 * tailFade, 0.5);
           v.low.set(0.08 * tailFade, 0.6);
           v.warm.set(0.06 * tailFade, 0.6);
-          v.riverLow.set(0, 0.6);
 
           const cCut = Math.max(260, swellLP);
           v.dawnBass.set(0.32 * tailFade, 0.5).cut(Math.min(700, cCut * 0.45), 0.5);

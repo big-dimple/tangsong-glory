@@ -50,7 +50,7 @@ function ensureEngine(): CinematicEngine | null {
   if (!AC) return null;
 
   if (!sharedCtx || sharedCtx.state === 'closed') {
-    sharedCtx = new AC({ latencyHint: 'interactive' });
+    sharedCtx = new AC({ latencyHint: 'playback' });
     sharedEngine = createCinematicEngine(sharedCtx, getSharedCinemaBank());
   }
   if (sharedCtx.state === 'suspended') {
@@ -108,56 +108,11 @@ export function playTransitionAudio(kind: TransitionKind, durSec: number, mood =
   });
   activeGroup = grp;
 
-  const needPad = (name: string): RawAudioData | null => engine.bank.getRaw(`pad.${name}`) ?? engine.bank.syncRaw(`pad.${name}`);
-
-  const noiseLayer = (
-    padName: string,
-    filterType: BiquadFilterType,
-    gainPts: readonly [number, number][],
-    freqPts: readonly [number, number][],
-    opts: { q?: number; pan?: readonly [number, number][]; bus?: 'dry' | 'mid' | 'wet' } = {},
-  ) => {
-    const raw = needPad(padName);
-    if (!raw) return;
-    const buf = getAudioBufferForContext(ctx, raw, false);
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    src.loop = true;
-
-    const flt = ctx.createBiquadFilter();
-    flt.type = filterType;
-    flt.Q.value = opts.q ?? 0.6;
-    const g = ctx.createGain();
-    g.gain.value = 0;
-
-    src.connect(flt);
-    flt.connect(g);
-    let outNode: AudioNode = g;
-    let panner: StereoPannerNode | null = null;
-    if (opts.pan && typeof ctx.createStereoPanner === 'function') {
-      panner = ctx.createStereoPanner();
-      g.connect(panner);
-      outNode = panner;
-    }
-    outNode.connect(grp[opts.bus ?? 'mid']);
-
-    engine.curve(g.gain, now, d, gainPts);
-    engine.curve(flt.frequency, now, d, freqPts, true);
-    if (panner && opts.pan) engine.curve(panner.pan, now, d, opts.pan);
-
-    const endAt = now + d * gainPts[gainPts.length - 1][0] + 0.15;
-    src.start(now, Math.random() * Math.max(0.1, buf.duration - 0.1));
-    src.stop(endAt);
-    src.onended = () => {
-      try {
-        src.disconnect();
-        flt.disconnect();
-        g.disconnect();
-        panner?.disconnect();
-      } catch {
-        /* Ignore. */
-      }
-    };
+  const needPad = (name: string): RawAudioData | null => {
+    const key = `pad.${name}`;
+    const rawData = engine.bank.getRaw(key);
+    if (!rawData) engine.bank.need(key);
+    return rawData;
   };
 
   const tonalLayer = (
@@ -219,189 +174,49 @@ export function playTransitionAudio(kind: TransitionKind, durSec: number, mood =
   let extraTailSec = d + 1.8;
 
   if (kind === 'ink-unroll') {
-    hit('_crease', 0.08, { g: 0.72, rate: 0.94, pan: -0.2, bus: 'dry', lp: 3400 });
-    hit('paper', 0.04, { g: 0.36, rate: 1.02, pan: -0.32, bus: 'dry', lp: 3200 });
-    hit('paper', 0.26, { g: 0.42, rate: 0.92, pan: 0.05, bus: 'dry', lp: 3200 });
-    hit('_page', 0.5, { g: 0.34, rate: 0.88, pan: 0.32, bus: 'dry', lp: 2800 });
-    noiseLayer(
-      'pink',
-      'bandpass',
-      [
-        [0, 0],
-        [0.24, 0.14],
-        [0.64, 0.1],
-        [1, 0],
-      ],
-      [
-        [0, 480],
-        [0.45, 1350],
-        [1, 380],
-      ],
-      { q: 0.85, pan: [[0, -0.35], [1, 0.35]] },
-    );
-    tonalLayer('warm', harmonic(4), harmonic(4), [[0, 0], [0.3, 0.14], [0.95, 0]], {
+    hit('_crease', 0.08, { g: 0.42, rate: 0.94, pan: -0.2, bus: 'dry', lp: 1200 });
+    hit('paper', 0.06, { g: 0.28, rate: 0.96, pan: -0.26, bus: 'dry', lp: 1100 });
+    hit('whoosh', 0.24, { g: 0.32, rate: 0.9, bus: 'wet', lp: 1050 });
+    tonalLayer('warm', harmonic(4), harmonic(4), [[0, 0], [0.3, 0.16], [0.95, 0]], {
       lp: [[0, 260], [0.45, 920], [0.95, 340]],
     });
   } else if (kind === 'ink-wash' && mood < 0.5) {
     // Letterpress Imperial Seal Slam (Select Confirm)
-    noiseLayer(
-      'pink',
-      'bandpass',
-      [
-        [0, 0],
-        [0.16, 0.1],
-        [0.275, 0.44],
-        [0.29, 0],
-      ],
-      [
-        [0, 240],
-        [0.285, 1850],
-      ],
-      { q: 0.8 },
-    );
-    hit('slam', 0.285, { g: 0.98, bus: 'mid', lp: 2600 });
-    hit('boom', 0.285, { g: 0.66, bus: 'mid', lp: 1200 });
-    noiseLayer(
-      'brown',
-      'lowpass',
-      [
-        [0, 0],
-        [0.285, 0],
-        [0.32, 0.52],
-        [0.65, 0.24],
-        [1.2, 0],
-      ],
-      [
-        [0, 500],
-        [0.29, 760],
-        [0.55, 220],
-        [1.2, 95],
-      ],
-      { q: 0.55 },
-    );
-    for (let i = 0; i < 5; i++) {
-      hit(i % 2 === 0 ? '_page' : 'paper', 0.36 + i * 0.08, {
-        g: 0.38 - i * 0.05,
-        rate: 0.84 + i * 0.06,
-        pan: (i % 2 === 0 ? -1 : 1) * 0.42,
-        bus: 'dry',
-        lp: 2600,
-      });
-    }
-    extraTailSec = d + 2.6;
+    tonalLayer('low', harmonic(2), harmonic(2), [[0, 0], [0.22, 0.2], [0.65, 0.1], [1.0, 0]], {
+      lp: [[0, 200], [0.29, 640], [0.95, 220]],
+      bus: 'mid',
+    });
+    hit('slam', 0.285, { g: 0.85, bus: 'mid', lp: 1400 });
+    hit('boom', 0.285, { g: 0.56, bus: 'mid', lp: 850 });
+    hit('whoosh', 0.36, { g: 0.28, rate: 0.86, bus: 'wet', lp: 1000 });
+    extraTailSec = d + 2.2;
   } else if (kind === 'ink-wash') {
-    // Nocturnal Rain-on-Glass Wash (Defeat)
-    noiseLayer(
-      'brown',
-      'lowpass',
-      [
-        [0, 0],
-        [0.28, 0.52],
-        [0.65, 0.32],
-        [1.2, 0],
-      ],
-      [
-        [0, 140],
-        [0.35, 620],
-        [1.2, 110],
-      ],
-      { q: 0.55 },
-    );
-    noiseLayer(
-      'pink',
-      'lowpass',
-      [
-        [0, 0],
-        [0.32, 0.24],
-        [0.7, 0.12],
-        [1.15, 0],
-      ],
-      [
-        [0, 320],
-        [0.42, 1650],
-        [1.15, 240],
-      ],
-      { q: 0.55, pan: [[0, -0.35], [1, 0.35]] },
-    );
-    hit('sub', 0.18, { g: 0.46, rate: 0.92, bus: 'dry' });
+    // Nocturnal Sub Wash (Defeat — pure low orchestral chord sweep, zero static)
+    tonalLayer('low', harmonic(2), harmonic(2), [[0, 0], [0.3, 0.24], [0.7, 0.14], [1.15, 0]], {
+      lp: [[0, 180], [0.35, 520], [1.15, 160]],
+      bus: 'mid',
+    });
+    tonalLayer('warm', harmonic(4), harmonic(3), [[0, 0], [0.35, 0.12], [1.0, 0]], {
+      lp: [[0, 220], [0.45, 620], [1.0, 200]],
+    });
+    hit('sub', 0.18, { g: 0.42, rate: 0.92, bus: 'dry' });
     extraTailSec = d + 2.0;
   } else if (kind === 'mist-part') {
-    // River Water Sheet Wash & Mist Opening (Loading -> Live 3D Battlefield; zero high-pitched drips!)
-    noiseLayer(
-      'brown',
-      'lowpass',
-      [
-        [0, 0],
-        [0.28, 0.65],
-        [0.5, 1.05],
-        [0.74, 0.52],
-        [1.15, 0],
-      ],
-      [
-        [0, 120],
-        [0.48, 820],
-        [0.85, 240],
-        [1.15, 115],
-      ],
-      { q: 0.5 },
-    );
-    noiseLayer(
-      'pink',
-      'lowpass',
-      [
-        [0, 0],
-        [0.25, 0.14],
-        [0.48, 0.48],
-        [0.78, 0.18],
-        [1.18, 0],
-      ],
-      [
-        [0, 280],
-        [0.46, 2900],
-        [0.8, 1200],
-        [1.18, 360],
-      ],
-      { q: 0.5, pan: [[0, -0.48], [0.5, 0], [1, 0.48]] },
-    );
-    noiseLayer(
-      'hiss',
-      'bandpass',
-      [
-        [0, 0],
-        [0.45, 0.08],
-        [0.8, 0.04],
-        [1.2, 0],
-      ],
-      [
-        [0, 2200],
-        [0.55, 3600],
-        [1.2, 1900],
-      ],
-      { q: 0.6 },
-    );
-    hit('thud', 0.44, { g: 0.4, rate: 0.88, lp: 620 });
-    tonalLayer('warm', harmonic(4), harmonic(4), [[0, 0], [0.52, 0.16], [1.15, 0]], {
-      lp: [[0, 300], [0.55, 1350], [1.15, 340]],
+    // River Harmonics & Silk Opening (Loading -> Live 3D Battlefield; zero high-pitched drips or hiss!)
+    tonalLayer('low', harmonic(2), harmonic(2), [[0, 0], [0.36, 0.24], [0.78, 0.12], [1.15, 0]], {
+      lp: [[0, 180], [0.48, 720], [1.15, 200]],
+      bus: 'mid',
     });
-    extraTailSec = d + 2.2;
+    tonalLayer('warm', harmonic(4), harmonic(4), [[0, 0], [0.48, 0.18], [1.15, 0]], {
+      lp: [[0, 280], [0.55, 1200], [1.15, 320]],
+    });
+    tonalLayer('strings', harmonic(6), harmonic(6), [[0, 0], [0.5, 0.12], [1.15, 0]], {
+      lp: [[0, 320], [0.55, 1450], [1.15, 360]],
+    });
+    hit('thud', 0.44, { g: 0.36, rate: 0.88, lp: 520 });
+    extraTailSec = d + 2.0;
   } else {
     // dawn-veil -> 6-Voice Daybreak Golden Bokeh Swell (Victory -> Result)
-    noiseLayer(
-      'pink',
-      'lowpass',
-      [
-        [0, 0],
-        [0.45, 0.18],
-        [0.95, 0.06],
-        [1.45, 0],
-      ],
-      [
-        [0, 220],
-        [0.52, 3200],
-        [1.45, 480],
-      ],
-      { q: 0.5 },
-    );
     const voices: readonly [string, number, number, number][] = [
       ['low', 2, 0.34, 0],
       ['warm', 4, 0.26, -0.2],

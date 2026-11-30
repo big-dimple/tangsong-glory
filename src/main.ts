@@ -43,6 +43,7 @@ import {
 } from './visuals/tangsongHeroes3D';
 import { createTangSongMinions, type MinionEngineApi } from './visuals/tangsongMinions3D';
 import { createTangSongMonsters, type MonsterEngineApi } from './visuals/tangsongMonsters3D';
+import { createMonsterAuras, type MonsterAuraApi } from './visuals/tangsongMonsterAuras';
 import {
   playMonsterAttackVfx,
   type MonsterUnitLike,
@@ -393,6 +394,7 @@ bootTangSongGlory({
   },
   createMinionBuilders: (api: MinionEngineApi) => createTangSongMinions(api),
   createMonsterBuilders: (api: MonsterEngineApi) => createTangSongMonsters(api),
+  createMonsterAuras: (api: MonsterAuraApi) => createMonsterAuras(api),
   onMonsterAttackVfx: (
     kit: MonsterVfxKit,
     unit: MonsterUnitLike,
