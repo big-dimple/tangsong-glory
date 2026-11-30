@@ -161,6 +161,16 @@ export const STORY_PROLOGUE_ACTS: readonly PrologueActSpec[] = [
   },
 ];
 
+export interface EraBannerState {
+  visible: boolean;
+  prominent: boolean;
+  yearText: string;
+  chop: string;
+  dynasty: string;
+  sub: string;
+  stopIndex: number;
+}
+
 export interface StoryPrologueFrame {
   t: number;
   progress: number;
@@ -172,30 +182,31 @@ export interface StoryPrologueFrame {
   showHeroes: boolean;
   litHeroCount: number;
   sealStamped: boolean;
+  eraBanner: EraBannerState;
   counterText: string;
   showCounter: boolean;
   showSkip: boolean;
 }
 
 const ERA_STOPS = [
-  { year: 618, label: '长安 · 建唐' },
-  { year: 641, label: '吐蕃 · 和亲' },
-  { year: 713, label: '长安 · 盛唐' },
-  { year: 907, label: '五代 · 烽烟' },
-  { year: 934, label: '蜀川 · 花蕊' },
-  { year: 960, label: '汴梁 · 建宋' },
-  { year: 1022, label: '垂帘 · 定鼎' },
-  { year: 1082, label: '黄州 · 赤壁' },
-  { year: 1162, label: '江南 · 破营' },
+  { year: 618, chop: '唐', dynasty: '大唐初启', label: '武德建唐 · 长安风雪' },
+  { year: 641, chop: '唐', dynasty: '贞观长风', label: '文成和亲 · 丝路入藏' },
+  { year: 713, chop: '唐', dynasty: '开元盛世', label: '玄甲铁骑 · 万邦来朝' },
+  { year: 907, chop: '五代', dynasty: '五代烽烟', label: '乱世争锋 · 群雄逐鹿' },
+  { year: 934, chop: '五代', dynasty: '锦官花蕊', label: '蜀川惊鸿 · 剑气凌云' },
+  { year: 960, chop: '宋', dynasty: '大宋定鼎', label: '陈桥建宋 · 汴京初开' },
+  { year: 1022, chop: '宋', dynasty: '天圣垂帘', label: '凤诏安澜 · 社稷如磐' },
+  { year: 1082, chop: '宋', dynasty: '元丰赤壁', label: '大江东去 · 诗剑风流' },
+  { year: 1162, chop: '宋', dynasty: '绍兴破营', label: '铁马冰河 · 沙场点兵' },
 ] as const;
 
-function eraLabelForYear(year: number): string {
-  let label: string = ERA_STOPS[0].label;
-  for (const stop of ERA_STOPS) {
-    if (year >= stop.year) label = stop.label;
+function eraStopForYear(year: number): { index: number; stop: (typeof ERA_STOPS)[number] } {
+  let idx = 0;
+  for (let i = 0; i < ERA_STOPS.length; i++) {
+    if (year >= ERA_STOPS[i].year) idx = i;
     else break;
   }
-  return label;
+  return { index: idx, stop: ERA_STOPS[idx] };
 }
 
 function slotState(slot: PrologueSlotSpec | null, t: number): 'hidden' | 'shown' | 'leaving' {
@@ -233,19 +244,60 @@ export function evaluateStoryPrologueFrame(tSec: number): StoryPrologueFrame {
 
   const sealStamped = act.id === 'dawn' && t >= 25.15 && t < 29.65;
 
+  let eraBanner: EraBannerState = {
+    visible: false,
+    prominent: false,
+    yearText: '',
+    chop: '唐',
+    dynasty: '',
+    sub: '',
+    stopIndex: -1,
+  };
   let counterText = '';
   let showCounter = act.id !== 'silence';
+
   if (act.id === 'paper') {
+    const visible = t >= 0.45 && t < 5.95;
+    eraBanner = {
+      visible,
+      prominent: false,
+      yearText: '公元 618',
+      chop: ERA_STOPS[0].chop,
+      dynasty: ERA_STOPS[0].dynasty,
+      sub: ERA_STOPS[0].label,
+      stopIndex: 0,
+    };
     counterText = '公元 618 · 长安启唐';
-    showCounter = t >= 0.45 && t < 5.95;
+    showCounter = visible;
   } else if (act.id === 'landscape') {
     const p = Math.max(0, Math.min(1, (t - 6.2) / 7.2));
     const yr = Math.round(618 + (1162 - 618) * p);
-    counterText = `公元 ${yr} · ${eraLabelForYear(yr)}`;
-    showCounter = t < 13.55;
+    const { index, stop } = eraStopForYear(yr);
+    const visible = t >= 6.35 && t < 13.55;
+    eraBanner = {
+      visible,
+      prominent: true,
+      yearText: `公元 ${yr}`,
+      chop: stop.chop,
+      dynasty: stop.dynasty,
+      sub: stop.label,
+      stopIndex: 10 + index,
+    };
+    counterText = `公元 ${yr} · ${stop.dynasty}`;
+    showCounter = false; // Act II centers the monumental brush dynasty centerpiece
   } else if (act.id === 'heroes') {
+    const visible = t >= 14.05 && t < 21.55;
+    eraBanner = {
+      visible,
+      prominent: false,
+      yearText: '公元 618 — 1162',
+      chop: '唐宋',
+      dynasty: '六将齐鸣',
+      sub: '跨代名士 · 汴京列阵',
+      stopIndex: 99,
+    };
     counterText = '六将齐鸣 · 5v5 汴京对弈';
-    showCounter = t >= 14.1 && t < 21.55;
+    showCounter = visible;
   } else if (act.id === 'dawn') {
     counterText = '公元 618—1162 · 演武启阵';
     showCounter = t >= 24.75 && t < 29.55;
@@ -262,6 +314,7 @@ export function evaluateStoryPrologueFrame(tSec: number): StoryPrologueFrame {
     showHeroes,
     litHeroCount,
     sealStamped,
+    eraBanner,
     counterText,
     showCounter,
     showSkip: t >= 0.85,
@@ -320,6 +373,8 @@ export interface PlayStoryPrologueOptions {
   reducedMotion?: boolean;
   /** Explicit replay from lobby button shows a serene static calligraphy scroll even under reducedMotion. */
   explicitReplay?: boolean;
+  /** Require one ceremonial click before starting audio, requesting fullscreen, and rolling Act I. */
+  requireInteraction?: boolean;
   /** Optional custom duration override for fast tests. */
   durationSec?: number;
   /** Optional frozen timestamp preview (seconds) for visual QA. */
@@ -333,6 +388,21 @@ export interface PlayStoryPrologueOptions {
 }
 
 export type StoryPrologueOutcome = 'completed' | 'skipped';
+
+function requestFullscreenSafe(): void {
+  if (typeof document === 'undefined' || document.fullscreenElement) return;
+  try {
+    const el = document.documentElement as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    };
+    const res = el.requestFullscreen?.() ?? el.webkitRequestFullscreen?.();
+    if (res && typeof (res as Promise<void>).catch === 'function') {
+      void (res as Promise<void>).catch(() => {});
+    }
+  } catch {
+    /* Fullscreen is optional in constrained contexts or automated browsers. */
+  }
+}
 
 function createClosedCanvasHost(): { host: HTMLDivElement; canvas: HTMLCanvasElement } {
   const host = document.createElement('div');
@@ -468,16 +538,20 @@ export function playStoryPrologue(options: PlayStoryPrologueOptions = {}): Promi
     const timeRatio = STORY_PROLOGUE_DURATION_SEC / durationSec;
     const isHoldPreview = typeof options.holdTimeSec === 'number';
     const setBgmIsolated = options.setBgmIsolated ?? defaultSetBgmIsolated;
+    let awaitingStart = !isHoldPreview && (options.requireInteraction ?? true);
 
     const soundstage = new TangSongPrologueAudio();
     if (!isHoldPreview) {
       setBgmIsolated(true);
-      soundstage.start(options.audioGain ?? resolveDefaultPrologueGain());
+      if (!awaitingStart) {
+        soundstage.start(options.audioGain ?? resolveDefaultPrologueGain());
+      }
     }
 
     const root = document.createElement('div');
     root.className = 'ts-prologue';
     root.dataset.inkMode = 'dark';
+    root.dataset.stage = awaitingStart ? 'gate' : 'playing';
     root.setAttribute('role', 'region');
     root.setAttribute('aria-label', '唐宋荣耀开场序幕');
 
@@ -498,6 +572,23 @@ export function playStoryPrologue(options: PlayStoryPrologueOptions = {}): Promi
     skipBtn.textContent = '跳过序幕';
     skipBtn.setAttribute('aria-label', '跳过开场序幕，直接进入选将');
     topBar.append(eyebrowEl, skipBtn);
+
+    const eraEl = document.createElement('div');
+    eraEl.className = 'ts-prologue-era';
+    eraEl.setAttribute('aria-live', 'off');
+    const eraRowEl = document.createElement('div');
+    eraRowEl.className = 'ts-prologue-era-row';
+    const eraChopEl = document.createElement('span');
+    eraChopEl.className = 'ts-prologue-era-chop';
+    eraChopEl.setAttribute('aria-hidden', 'true');
+    const eraYearEl = document.createElement('span');
+    eraYearEl.className = 'ts-prologue-era-year';
+    const eraDynastyEl = document.createElement('strong');
+    eraDynastyEl.className = 'ts-prologue-era-dynasty';
+    eraRowEl.append(eraChopEl, eraYearEl, eraDynastyEl);
+    const eraSubEl = document.createElement('span');
+    eraSubEl.className = 'ts-prologue-era-sub';
+    eraEl.append(eraRowEl, eraSubEl);
 
     const stageEl = document.createElement('div');
     stageEl.className = 'ts-prologue-stage';
@@ -557,10 +648,80 @@ export function playStoryPrologue(options: PlayStoryPrologueOptions = {}): Promi
     progressFill.className = 'ts-prologue-progress-fill';
     progressTrack.append(progressFill);
 
-    overlay.append(topBar, stageEl, bottomBar);
+    overlay.append(topBar, eraEl, stageEl, bottomBar);
     root.append(canvasHost, overlay, progressTrack);
+
+    let gateEl: HTMLDivElement | undefined;
+    let gateEnterBtn: HTMLButtonElement | undefined;
+    let gateSkipBtn: HTMLButtonElement | undefined;
+    let gateRemoveTimer: ReturnType<typeof setTimeout> | undefined;
+
+    if (awaitingStart) {
+      const gate = document.createElement('div');
+      gate.className = 'ts-prologue-gate';
+      const gateCard = document.createElement('div');
+      gateCard.className = 'ts-prologue-gate-card';
+
+      const gateEyebrow = document.createElement('span');
+      gateEyebrow.className = 'ts-prologue-gate-eyebrow';
+      gateEyebrow.textContent = '唐宋六百年 · 山河序幕';
+
+      const gateHead = document.createElement('div');
+      gateHead.className = 'ts-prologue-gate-head';
+      const gateTitle = document.createElement('h1');
+      gateTitle.className = 'ts-prologue-gate-title';
+      gateTitle.textContent = '唐宋荣耀';
+      const gateSeal = document.createElement('span');
+      gateSeal.className = 'ts-prologue-gate-seal';
+      gateSeal.setAttribute('aria-hidden', 'true');
+      gateSeal.textContent = '演武';
+      gateHead.append(gateTitle, gateSeal);
+
+      const gateLead = document.createElement('p');
+      gateLead.className = 'ts-prologue-gate-lead';
+      gateLead.textContent = '大唐铁骑未冷，两宋风雅犹存';
+
+      const enterBtn = document.createElement('button');
+      enterBtn.type = 'button';
+      enterBtn.className = 'ts-prologue-enter';
+      enterBtn.dataset.ui = 'prologue/enter';
+      enterBtn.setAttribute('aria-label', '点击启卷，自动全屏并开启山河序幕与原声');
+      const enterRing = document.createElement('span');
+      enterRing.className = 'ts-prologue-enter-ring';
+      enterRing.setAttribute('aria-hidden', 'true');
+      const enterStamp = document.createElement('span');
+      enterStamp.className = 'ts-prologue-enter-stamp';
+      enterStamp.setAttribute('aria-hidden', 'true');
+      enterStamp.textContent = '印';
+      const enterLabel = document.createElement('span');
+      enterLabel.className = 'ts-prologue-enter-label';
+      enterLabel.textContent = '启卷 · 踏入山河';
+      enterBtn.append(enterRing, enterStamp, enterLabel);
+
+      const gateNote = document.createElement('p');
+      gateNote.className = 'ts-prologue-gate-note';
+      gateNote.textContent = '轻触启卷 · 自动全屏并唤醒 48 kHz 山河原声';
+
+      const gateSkip = document.createElement('button');
+      gateSkip.type = 'button';
+      gateSkip.className = 'ts-prologue-gate-skip';
+      gateSkip.dataset.ui = 'prologue/skip';
+      gateSkip.textContent = '暂不观卷，直接入殿';
+
+      gateCard.append(gateEyebrow, gateHead, gateLead, enterBtn, gateNote, gateSkip);
+      gate.append(gateCard);
+      root.append(gate);
+
+      gateEl = gate;
+      gateEnterBtn = enterBtn;
+      gateSkipBtn = gateSkip;
+    }
+
     document.body.append(root);
     activePrologueVisible = true;
+    if (gateEnterBtn && !isHoldPreview) {
+      requestAnimationFrame(() => gateEnterBtn?.focus({ preventScroll: true }));
+    }
     if (isHoldPreview) {
       root.classList.add('is-visible', 'is-instant');
     } else {
@@ -600,6 +761,11 @@ export function playStoryPrologue(options: PlayStoryPrologueOptions = {}): Promi
     let lastEyebrow = '';
     let lastCounter = '';
     let lastWhisper = '';
+    let lastEraYear = '';
+    let lastEraChop = '';
+    let lastEraDynasty = '';
+    let lastEraSub = '';
+    let lastEraStopIdx = -999;
 
     const resetIdle = () => {
       root.classList.remove('is-idle');
@@ -613,6 +779,7 @@ export function playStoryPrologue(options: PlayStoryPrologueOptions = {}): Promi
     const detachListeners = (keepKeyShield = false) => {
       cancelAnimationFrame(rafId);
       clearTimeout(idleTimer);
+      clearTimeout(gateRemoveTimer);
       window.removeEventListener('resize', onResize);
       if (!keepKeyShield) window.removeEventListener('keydown', onKeyDown, true);
       document.removeEventListener('visibilitychange', onVisibility);
@@ -620,6 +787,43 @@ export function playStoryPrologue(options: PlayStoryPrologueOptions = {}): Promi
       root.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerUp);
+    };
+
+    const beginPrologue = (clientX?: number, clientY?: number) => {
+      if (!awaitingStart || finished || removed) return;
+      awaitingStart = false;
+      root.dataset.stage = 'playing';
+
+      requestFullscreenSafe();
+      try {
+        (window as { __moba?: { audio?: { unlock?: () => void } } }).__moba?.audio?.unlock?.();
+      } catch {
+        /* Optional shared audio unlock. */
+      }
+
+      if (!isHoldPreview) {
+        soundstage.start(options.audioGain ?? resolveDefaultPrologueGain());
+        soundstage.playEnterCeremony();
+      }
+
+      const vw = Math.max(1, window.innerWidth);
+      const vh = Math.max(1, window.innerHeight);
+      clickU = typeof clientX === 'number' ? Math.max(0, Math.min(1, clientX / vw)) : 0.5;
+      clickV = typeof clientY === 'number' ? Math.max(0, Math.min(1, clientY / vh)) : 0.54;
+      clickPulse = 1.0;
+
+      if (gateEl) {
+        gateEl.classList.add('is-entering');
+        const g = gateEl;
+        gateRemoveTimer = setTimeout(() => {
+          gateRemoveTimer = undefined;
+          g.remove();
+        }, 440);
+      }
+
+      canonicalT = 0;
+      elapsedWall = 0;
+      lastNow = performance.now();
     };
 
     const finish = (outcome: StoryPrologueOutcome) => {
@@ -681,6 +885,37 @@ export function playStoryPrologue(options: PlayStoryPrologueOptions = {}): Promi
         event.stopImmediatePropagation();
         return;
       }
+      if (awaitingStart) {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          finish('skipped');
+          return;
+        }
+        if (event.key === 'Tab') {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          if (document.activeElement === gateEnterBtn && gateSkipBtn) {
+            gateSkipBtn.focus({ preventScroll: true });
+          } else {
+            gateEnterBtn?.focus({ preventScroll: true });
+          }
+          return;
+        }
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          if (document.activeElement === gateSkipBtn) {
+            finish('skipped');
+          } else {
+            beginPrologue();
+          }
+          return;
+        }
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
       soundstage.resumeIfNeeded();
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -712,6 +947,7 @@ export function playStoryPrologue(options: PlayStoryPrologueOptions = {}): Promi
     };
     const onPointerDown = (event: PointerEvent) => {
       resetIdle();
+      if (awaitingStart) return;
       soundstage.resumeIfNeeded();
       if (event.target instanceof Element && event.target.closest('button')) return;
       pointerDown = true;
@@ -731,6 +967,21 @@ export function playStoryPrologue(options: PlayStoryPrologueOptions = {}): Promi
       holding = false;
     };
 
+    if (gateEnterBtn) {
+      gateEnterBtn.onclick = (event) => {
+        event.stopPropagation();
+        const rect = gateEnterBtn?.getBoundingClientRect();
+        const cx = event.clientX || (rect ? rect.left + rect.width * 0.5 : window.innerWidth * 0.5);
+        const cy = event.clientY || (rect ? rect.top + rect.height * 0.5 : window.innerHeight * 0.5);
+        beginPrologue(cx, cy);
+      };
+    }
+    if (gateSkipBtn) {
+      gateSkipBtn.onclick = (event) => {
+        event.stopPropagation();
+        finish('skipped');
+      };
+    }
     skipBtn.onclick = (event) => {
       event.stopPropagation();
       finish('skipped');
@@ -792,6 +1043,36 @@ export function playStoryPrologue(options: PlayStoryPrologueOptions = {}): Promi
 
       sealEl.classList.toggle('is-stamped', frame.sealStamped);
 
+      eraEl.classList.toggle('is-on', frame.eraBanner.visible);
+      eraEl.classList.toggle('is-prominent', frame.eraBanner.prominent);
+      if (frame.eraBanner.visible) {
+        if (frame.eraBanner.yearText !== lastEraYear) {
+          lastEraYear = frame.eraBanner.yearText;
+          eraYearEl.textContent = frame.eraBanner.yearText;
+        }
+        if (frame.eraBanner.chop !== lastEraChop) {
+          lastEraChop = frame.eraBanner.chop;
+          eraChopEl.textContent = frame.eraBanner.chop;
+          eraChopEl.classList.remove('is-chop-stamp');
+          void eraChopEl.offsetWidth;
+          eraChopEl.classList.add('is-chop-stamp');
+        }
+        if (frame.eraBanner.dynasty !== lastEraDynasty) {
+          lastEraDynasty = frame.eraBanner.dynasty;
+          eraDynastyEl.textContent = frame.eraBanner.dynasty;
+        }
+        if (frame.eraBanner.sub !== lastEraSub) {
+          lastEraSub = frame.eraBanner.sub;
+          eraSubEl.textContent = frame.eraBanner.sub;
+        }
+        if (frame.eraBanner.stopIndex !== lastEraStopIdx) {
+          lastEraStopIdx = frame.eraBanner.stopIndex;
+          eraDynastyEl.classList.remove('is-brush-shift');
+          void eraDynastyEl.offsetWidth;
+          eraDynastyEl.classList.add('is-brush-shift');
+        }
+      }
+
       if (frame.counterText && frame.counterText !== lastCounter) {
         lastCounter = frame.counterText;
         counterEl.textContent = frame.counterText;
@@ -820,6 +1101,28 @@ export function playStoryPrologue(options: PlayStoryPrologueOptions = {}): Promi
       lastNow = now;
 
       if (!document.hidden) {
+        if (awaitingStart) {
+          elapsedWall += stepDt;
+          const mr = 1 - Math.exp(-5 * dampDt);
+          ptrX += (targetPtrX - ptrX) * mr;
+          ptrY += (targetPtrY - ptrY) * mr;
+          renderer.render(
+            {
+              t: 0.08,
+              realTime: elapsedWall,
+              ptrX,
+              ptrY,
+              clickU: 0.5,
+              clickV: 0.5,
+              clickPulse: 0,
+              holdWeight: 0,
+            },
+            now,
+          );
+          rafId = requestAnimationFrame(tick);
+          return;
+        }
+
         holding = pointerDown && now - pointerDownAt > 220;
         const holdTarget = holding ? 1 : 0;
         holdWeight += (holdTarget - holdWeight) * (1 - Math.exp(-7 * dampDt));
@@ -881,7 +1184,10 @@ export function installPrologueDebugHandle(): void {
   (window as { __tsPrologue?: unknown }).__tsPrologue = {
     durationSec: STORY_PROLOGUE_DURATION_SEC,
     evaluate: evaluateStoryPrologueFrame,
-    play: (opts?: PlayStoryPrologueOptions) => playStoryPrologue({ explicitReplay: true, ...opts }),
+    play: (opts?: PlayStoryPrologueOptions) =>
+      playStoryPrologue({ explicitReplay: true, requireInteraction: false, ...opts }),
+    previewGate: (opts?: PlayStoryPrologueOptions) =>
+      playStoryPrologue({ explicitReplay: true, requireInteraction: true, ...opts }),
     preview: (tSec: number) => playStoryPrologue({ holdTimeSec: tSec }),
     stop: stopActivePrologue,
   };

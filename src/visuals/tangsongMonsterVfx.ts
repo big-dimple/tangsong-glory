@@ -135,16 +135,16 @@ export function playMonsterAttackVfx(
   const { Lt, vs } = fx;
   const tellHex =
     kind === 'ember_golem'
-      ? 0xf05224
+      ? 0xff5a1f
       : kind === 'star_colossus'
         ? 0xf0b848
         : kind === 'glimwing'
-          ? 0xe89b38
+          ? 0x9ceeff
           : kind === 'abyss_drake'
             ? 0x2fa89c
             : kind === 'frost_golem'
-              ? 0x68d4cb
-              : 0x3ba886;
+              ? 0x4cc4ff
+              : 0xff2838;
   const tellColor = Lt(tellHex);
   const tellHot = Lt(0xfff4d0);
   vs(
@@ -189,71 +189,75 @@ export function playMonsterAttackVfx(
 
     switch (kind) {
       case 'mossback': {
-        // 负碑灵龟 · 「碑镇碧波震」：青玉震波环 + 翠玉碑文地印 + 青苔石屑
-        const jadeHot = Lt(0xa8f7d6);
-        const jade = Lt(0x3ba886);
-        const deep = Lt(0x163d34);
-        const hitX = ux + dirX * (rad + 0.9);
-        const hitZ = uz + dirZ * (rad + 0.9);
-        bn(kit, hitX, hitZ, 2.3, 0.38, jade, 1.45, 0.24, 0.35);
-        kit.decals.add(Xt.sigil, hitX, hitZ, 2.1, 0.75).params(2, 0.3).color(jade, 1.35, 0.9).under(deep, 0.35);
-        vs(kit, hitX, 0.65, hitZ, 1.2, jadeHot, jade, dirX, dirZ, 4, 0.16, 4);
-        spawnBurst(kit, Mt.broadleaf, jade, deep, 7, hitX, 0.35, hitZ, 0.7, 2.6, [0.9, 2.4], [0.45, 0.75], [0.16, 0.26]);
-        kit.light(hitX, hitZ, 0.9, jade, 1.6, 4.5, 0.22);
+        // 暗黑执政官 · Dark Archon (红球)：「猩红幽能震爆」——赤红灵能冲环 + 血色星火迸散
+        const crimsonHot = Lt(0xffa6ad);
+        const crimson = Lt(0xff2838);
+        const crimsonDeep = Lt(0x4a0c14);
+        const sx = ux + dirX * (rad * 0.6);
+        const sy = uy + h * 0.56;
+        const sz = uz + dirZ * (rad * 0.6);
+        const arc = qo(kit, sx, sy, sz, facing, rad * 1.3 + 0.7, 0.2, crimson, 2.2, 0.38, true, 0.9);
+        arc.k = 0.8;
+        bn(kit, tx, tz, 2.4, 0.36, crimson, 1.55, 0.24, 0.3);
+        kit.decals.add(Xt.sigil, tx, tz, 2.1, 0.72).params(3, 0.25).color(crimson, 1.45, 0.92).under(crimsonDeep, 0.42);
+        vs(kit, tx, ty, tz, 1.35, crimsonHot, crimson, dirX, dirZ, 5, 0.16, 5);
+        spawnBurst(kit, Mt.glint, crimsonHot, crimson, 8, tx, ty, tz, 0.65, 3.2, [0.8, 2.2], [0.35, 0.62], [0.16, 0.28]);
+        kit.light(tx, tz, ty, crimson, 1.85, 5.0, 0.22);
         break;
       }
 
       case 'glimwing': {
-        // 提灯青鸟 · 「宫灯金羽振」：扇形暖金羽芒弧线 + 翠玉羽毛飞散
-        const lanternHot = Lt(0xfff0b0);
-        const lanternGold = Lt(0xe89b38);
-        const jadeFeather = Lt(0x52c4b4);
-        const mx = ux + dirX * 0.65;
-        const my = uy + h * 0.72;
-        const mz = uz + dirZ * 0.65;
-        const slash = qo(kit, mx, my, mz, facing, 1.25, 0.16, lanternGold, 1.8, 0.25, true, 0.85);
-        slash.k = 0.75;
-        vs(kit, mx, my, mz, 0.95, lanternHot, lanternGold, dirX, dirZ, 3, 0.14, 3);
-        spawnBurst(kit, Mt.glint, lanternHot, jadeFeather, 6, mx, my, mz, 0.35, 3.4, [0.4, 1.6], [0.32, 0.55], [0.14, 0.22]);
-        kit.light(mx, mz, my, lanternGold, 1.5, 4.0, 0.18);
+        // 执政官 · Archon (白球)：「苍白幽能冲击」——冰白青电弧 + 苍蓝电花四射
+        const psiWhite = Lt(0xf2fcff);
+        const psiCyan = Lt(0x88e6ff);
+        const psiDeep = Lt(0x286898);
+        const mx = ux + dirX * 0.72;
+        const my = uy + h * 0.64;
+        const mz = uz + dirZ * 0.72;
+        const arc = qo(kit, mx, my, mz, facing, 1.35, 0.18, psiCyan, 2.0, 0.28, true, 0.88);
+        arc.k = 0.78;
+        bn(kit, tx, tz, 1.9, 0.32, psiCyan, 1.45, 0.2, 0.34);
+        vs(kit, mx, my, mz, 1.1, psiWhite, psiCyan, dirX, dirZ, 4, 0.14, 4);
+        spawnBurst(kit, Mt.glint, psiWhite, psiCyan, 8, mx, my, mz, 0.45, 3.6, [0.5, 1.8], [0.3, 0.52], [0.15, 0.24]);
+        kit.light(tx, tz, ty, psiDeep, 1.65, 4.4, 0.2);
         break;
       }
 
       case 'frost_golem': {
-        // 九色玄鹿 · 「天青月华斩」：汝窑天青月弧斩 + 寒玉花晶漫散 + 足下月印
-        const moonWhite = Lt(0xf2fff8);
-        const celadon = Lt(0x68d4cb);
-        const deep = Lt(0x215762);
-        const sx = ux + dirX * (rad * 0.7);
-        const sy = uy + h * 0.58;
-        const sz = uz + dirZ * (rad * 0.7);
-        const slash1 = qo(kit, sx, sy, sz, facing, rad * 1.15 + 0.9, 0.22, celadon, 2.1, 0.42, true, 0.95);
-        slash1.k = 0.78;
-        bn(kit, tx, tz, 2.1, 0.36, celadon, 1.5, 0.2, 0.3);
-        kit.decals.add(Xt.sigil, tx, tz, 1.8, 0.7).params(3, 0.2).color(celadon, 1.4, 0.9).under(deep, 0.3);
-        vs(kit, tx, ty, tz, 1.35, moonWhite, celadon, dirX, dirZ, 4, 0.18, 4);
-        spawnBurst(kit, Mt.frost, moonWhite, celadon, 9, tx, ty, tz, 0.55, 2.8, [0.6, 2.0], [0.45, 0.75], [0.16, 0.28]);
-        kit.light(tx, tz, ty, celadon, 1.8, 5.2, 0.24);
+        // 蛤蟆文太（蓝buff）：「妙木水铁炮 · 巨刃劈」——宽刃寒光斜斩 + 碧波水浪炸裂
+        const bladeWhite = Lt(0xf2fbff);
+        const waterBlue = Lt(0x4cc4ff);
+        const deepWater = Lt(0x183c5e);
+        const sx = ux + dirX * (rad * 0.72);
+        const sy = uy + h * 0.56;
+        const sz = uz + dirZ * (rad * 0.72);
+        const slash1 = qo(kit, sx, sy, sz, facing, rad * 1.28 + 0.95, 0.26, bladeWhite, 2.25, 0.52, true, 0.95);
+        slash1.k = 0.82;
+        bn(kit, tx, tz, 2.35, 0.36, waterBlue, 1.55, 0.24, 0.28);
+        kit.decals.add(Xt.sigil, tx, tz, 2.0, 0.7).params(3, 0.22).color(waterBlue, 1.4, 0.9).under(deepWater, 0.36);
+        vs(kit, tx, ty, tz, 1.45, bladeWhite, waterBlue, dirX, dirZ, 5, 0.18, 5);
+        spawnBurst(kit, Mt.frost, bladeWhite, waterBlue, 10, tx, ty, tz, 0.65, 3.2, [0.8, 2.5], [0.4, 0.7], [0.18, 0.3]);
+        kit.light(tx, tz, ty, waterBlue, 1.9, 5.4, 0.24);
         break;
       }
 
       case 'ember_golem': {
-        // 赤炎狻猊 · 「赤炎狮爪裂」：交叉双道朱金烈焰爪弧 + 焚地赤纹 + 烈焰火星溅射
-        const fireHot = Lt(0xffe08a);
-        const fireRed = Lt(0xf05224);
-        const fireDeep = Lt(0x6e180c);
-        const sx = ux + dirX * (rad * 0.68);
-        const sy = uy + h * 0.55;
-        const sz = uz + dirZ * (rad * 0.68);
-        const clawL = qo(kit, sx, sy + 0.14, sz, facing, rad * 1.2 + 0.85, 0.24, fireRed, 2.25, 0.48, true, 0.92);
-        clawL.k = 0.82;
-        const clawR = qo(kit, sx, sy - 0.1, sz, facing, rad * 1.12 + 0.8, 0.22, fireHot, 2.1, -0.46, true, 0.9);
-        clawR.k = 0.75;
-        bn(kit, tx, tz, 2.25, 0.34, fireRed, 1.55, 0.24, 0.28);
-        kit.decals.add(Xt.cracks, tx, tz, 2.0, 0.85).params(0, 0.5).color(fireRed, 1.45).under(fireDeep, 0.45);
-        H0(kit, tx, ty, tz, 6, 6, fireHot, fireRed, 0, 0, 0, 0.34, 0.15);
-        spawnBurst(kit, Mt.flame, fireHot, fireRed, 8, tx, ty, tz, 0.5, 2.9, [1.2, 3.0], [0.35, 0.6], [0.22, 0.34]);
-        kit.light(tx, tz, ty, fireRed, 2.1, 5.8, 0.26);
+        // 九喇嘛（红buff）：「九尾炽焰爪 · 尾兽赤波」——炽橙双道狐爪弧 + 焚地裂纹 + 查克拉赤焰迸裂
+        const fireHot = Lt(0xffd66e);
+        const fireOrange = Lt(0xff5a1f);
+        const fireDeep = Lt(0x5e1408);
+        const sx = ux + dirX * (rad * 0.72);
+        const sy = uy + h * 0.56;
+        const sz = uz + dirZ * (rad * 0.72);
+        const clawL = qo(kit, sx, sy + 0.16, sz, facing, rad * 1.28 + 0.9, 0.26, fireOrange, 2.3, 0.5, true, 0.94);
+        clawL.k = 0.84;
+        const clawR = qo(kit, sx, sy - 0.1, sz, facing, rad * 1.18 + 0.85, 0.24, fireHot, 2.15, -0.48, true, 0.92);
+        clawR.k = 0.78;
+        bn(kit, tx, tz, 2.45, 0.36, fireOrange, 1.65, 0.26, 0.26);
+        kit.decals.add(Xt.cracks, tx, tz, 2.1, 0.88).params(0, 0.55).color(fireOrange, 1.5).under(fireDeep, 0.48);
+        H0(kit, tx, ty, tz, 7, 6, fireHot, fireOrange, 0, 0, 0, 0.36, 0.16);
+        spawnBurst(kit, Mt.flame, fireHot, fireOrange, 10, tx, ty, tz, 0.6, 3.2, [1.4, 3.4], [0.35, 0.62], [0.22, 0.36]);
+        kit.light(tx, tz, ty, fireOrange, 2.2, 6.0, 0.26);
         break;
       }
 

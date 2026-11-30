@@ -654,44 +654,26 @@ type FoleyGen = (rng: () => number, variant: number) => Float32Array[] | Generat
 
 const FOLEY_MAKERS: Record<string, FoleyGen> = {
   paper: (rng, variant) => {
-    const [buf] = allocBuffers(0.46);
-    addGrainBurst(buf, rng, 0, 0.32 + 0.08 * rng(), 240, (r) => Math.pow(r, 1.5), 1);
-    addNoise(
-      buf,
-      rng,
-      0,
-      0.24,
-      'bp',
-      (u) => 1900 + 700 * Math.sin(u * 9 + variant),
-      0.7,
-      (u) => 0.07 * Math.sin(Math.PI * Math.pow(u, 0.6)) * (0.6 + 0.4 * Math.sin(u * 47 + variant)),
-    );
-    return normalizeBuffer([buf], 1, { fade: 0.06 });
+    // 温润宣纸拂袖展开声（纯低中频柔和丝帛风动 + 柔包络，彻底零颗粒爆点）
+    const [buf] = allocBuffers(0.42);
+    const env = (u: number) => Math.sin(Math.PI * Math.pow(u, 0.72)) * expDecay(u, 1.4);
+    addNoise(buf, rng, 0, 0.36, 'bp', (u) => 520 + 680 * Math.sin(Math.PI * u) + variant * 30, 0.65, (u) => 0.42 * env(u));
+    addNoise(buf, rng, 0.01, 0.32, 'lp', (u) => 420 - 160 * u, 0.6, (u) => 0.32 * env(u));
+    return normalizeBuffer([buf], 0.85, { fade: 0.08 });
   },
   _crease: (rng, variant) => {
-    const [buf] = allocBuffers(0.46);
-    addGrainBurst(buf, rng, 0, 0.2, 380, (r) => 1 - Math.pow(1 - r, 0.6), 0.9, 1600, 5400);
-    addNoise(buf, rng, 0, 0.19, 'bp', (u) => 1400 + 2600 * u, 0.9, (u) => 0.32 * Math.pow(u, 1.3));
-    addNoise(buf, rng, 0.188, 0.012, 'bp', () => 2200 + variant * 100, 0.7, (u) => 1.2 * expDecay(u, 3));
-    addModal(buf, 580 + variant * 35, 0.38, 0.04, { at: 0.188, atk: 0.001 });
-    addNoise(buf, rng, 0.2, 0.12, 'bp', () => 1400, 0.8, (u) => 0.16 * expDecay(u, 4));
-    return normalizeBuffer([buf], 1, { fade: 0.06 });
+    const [buf] = allocBuffers(0.42);
+    const env = (u: number) => Math.sin(Math.PI * u) * expDecay(u, 1.8);
+    addNoise(buf, rng, 0, 0.24, 'bp', (u) => 480 + 760 * u + variant * 25, 0.75, (u) => 0.48 * env(u));
+    addModal(buf, 220 + variant * 20, 0.22, 0.09, { at: 0.14, atk: 0.012 });
+    return normalizeBuffer([buf], 0.85, { fade: 0.08 });
   },
   _page: (rng, variant) => {
-    const [buf] = allocBuffers(0.11);
-    addNoise(
-      buf,
-      rng,
-      0,
-      0.05,
-      'bp',
-      (u) => 1300 + 2100 * (1 - u),
-      0.8,
-      (u) => 0.7 * expDecay(u, 3.4) * Math.min(1, u * 8),
-    );
-    addGrainBurst(buf, rng, 0, 0.05, 40, (r) => r * r, 0.5, 1400, 4800);
-    addModal(buf, 390 + variant * 25, 0.16, 0.03, { atk: 0.001 });
-    return normalizeBuffer([buf], 1, { fade: 0.03 });
+    const [buf] = allocBuffers(0.16);
+    const env = (u: number) => Math.sin(Math.PI * Math.pow(u, 0.65));
+    addNoise(buf, rng, 0, 0.12, 'bp', (u) => 680 + 540 * (1 - u), 0.7, (u) => 0.55 * env(u));
+    addModal(buf, 260 + variant * 18, 0.16, 0.04, { atk: 0.008 });
+    return normalizeBuffer([buf], 0.85, { fade: 0.04 });
   },
   whoosh: (rng) => {
     const [chL, chR] = allocBuffers(0.95, 2);
@@ -819,12 +801,11 @@ const FOLEY_MAKERS: Record<string, FoleyGen> = {
       yield;
       addNoise(ch, rng, 0.02, 2.2, 'lp', (u) => 105 + 820 * expDecay(u, 7), 0.6, (u) => 0.5 * expDecay(u, 3.6));
       yield;
-      addGrainBurst(ch, rng, 0.05, 0.75, 110, (r) => Math.pow(r, 1.2), 0.11, 1100, 3600);
     }
     for (const ch of [chL, chR]) {
-      for (let i = 0; i < ch.length; i++) ch[i] = Math.tanh(ch[i] * 1.28);
+      for (let i = 0; i < ch.length; i++) ch[i] = Math.tanh(ch[i] * 1.15);
     }
-    return normalizeBuffer([chL, chR], 1, { fade: 0.3 });
+    return normalizeBuffer([chL, chR], 0.94, { fade: 0.3 });
   },
   snap: (rng) => {
     const [buf] = allocBuffers(0.14);
@@ -917,48 +898,15 @@ function* makeKarplusPluck(freq: number, seed: number): Generator<void, RawAudio
 }
 
 function* makeRipLoop(): Generator<void, RawAudioData, unknown> {
+  // 顺滑丝绸风切循环（去除随机脉冲爆音，改为平滑低中频过滤风声）
   const rng = xorshift32(35);
   const len = 3 * 48000;
   const [chL, chR] = [new Float32Array(len), new Float32Array(len)];
-  for (const [ch, chSeed] of [
-    [chL, 3],
-    [chR, 4],
-  ] as const) {
-    const chRng = xorshift32(chSeed + 40);
-    let state = 0;
-    let amp = 1;
-    let countdown = 0;
-    for (let i = 0; i < len; i++) {
-      if (--countdown < 0) {
-        countdown = 48000 * (0.012 + rng() * rng() * 0.11);
-        amp = 0.35 + 0.65 * rng();
-      }
-      if (chRng() < (3100 * amp) / 48000) {
-        state = (chRng() * 2 - 1) * (0.25 + chRng() * chRng());
-      } else {
-        state *= 0.62;
-      }
-      ch[i] = state * amp;
-      if ((i & 16383) === 0) yield;
-    }
-    const f1 = new SVF(1900, 0.9);
-    const f2 = new SVF(3600, 0.9);
-    const f3 = new SVF(820, 1.0);
-    const lp = new SVF(5600, 0.6);
-    for (let pass = 0; pass < 2; pass++) {
-      for (let i = 0; i < len; i++) {
-        const x = ch[i];
-        if (pass === 0 && i > 4000) continue;
-        f1.run(x);
-        f2.run(x);
-        f3.run(x);
-        const y = lp.run(f1.bp + 0.5 * f2.bp + 0.5 * f3.bp);
-        if (pass === 1) ch[i] = y;
-        if ((i & 16383) === 0) yield;
-      }
-    }
-  }
-  const xfade = 2400;
+  addNoise(chL, rng, 0, 2.98, 'bp', (u) => 560 + 420 * Math.sin(u * Math.PI * 2), 0.75, (u) => 0.35 + 0.15 * Math.sin(u * TAU * 2));
+  yield;
+  addNoise(chR, rng, 0, 2.98, 'bp', (u) => 620 + 380 * Math.cos(u * Math.PI * 2), 0.75, (u) => 0.35 + 0.15 * Math.cos(u * TAU * 2));
+  yield;
+  const xfade = 3200;
   for (const ch of [chL, chR]) {
     for (let i = 0; i < xfade; i++) {
       const u = i / xfade;
@@ -966,7 +914,7 @@ function* makeRipLoop(): Generator<void, RawAudioData, unknown> {
         ch[len - xfade + i] * Math.cos((u * Math.PI) / 2) + ch[xfade - i] * Math.sin((u * Math.PI) / 2);
     }
   }
-  normalizeBuffer([chL, chR], 0.5, { fade: 0 });
+  normalizeBuffer([chL, chR], 0.42, { fade: 0 });
   return { ch: [chL, chR], sr: 48000 };
 }
 
@@ -1103,7 +1051,6 @@ export function createTangSongCinemaBank(): CinemaBank {
         bw: 34,
         seed: 15,
         N: 1 << 17,
-        noise: (freq) => (freq > 300 && freq < 4800 ? 0.0014 * Math.exp(-(((freq - 2200) / 1400) ** 2)) : 0),
       }),
   };
   recipes['pad.air'] = {
@@ -1121,7 +1068,6 @@ export function createTangSongCinemaBank(): CinemaBank {
         bw: 80,
         seed: 19,
         N: 1 << 16,
-        noise: (freq) => 0.007 * Math.exp(-(((freq - 900) / 900) ** 2)),
       }),
   };
   recipes['pad.hiss'] = {
@@ -1313,20 +1259,20 @@ export function createCinematicEngine(ctx: AudioContext, bank: CinemaBank): Cine
 
   const sum = makeGain(1);
   const comp = ctx.createDynamicsCompressor();
-  const makeup = makeGain(0.557);
+  const makeup = makeGain(0.78);
   const shaper = ctx.createWaveShaper();
   const master = makeGain(1);
 
-  comp.threshold.value = -15;
-  comp.knee.value = 10;
-  comp.ratio.value = 5;
-  comp.attack.value = 0.004;
-  comp.release.value = 0.22;
+  comp.threshold.value = -10;
+  comp.knee.value = 14;
+  comp.ratio.value = 2.4;
+  comp.attack.value = 0.012;
+  comp.release.value = 0.3;
 
   {
     const curve = new Float32Array(4097);
-    const knee = 0.26;
-    const ceil = 0.4;
+    const knee = 0.55;
+    const ceil = 0.88;
     for (let i = 0; i < 4097; i++) {
       const x = (i / 4096) * 2 - 1;
       const ax = Math.abs(x);
@@ -1376,7 +1322,10 @@ export function createCinematicEngine(ctx: AudioContext, bank: CinemaBank): Cine
       if (rawIr) {
         const conv = ctx.createConvolver();
         conv.buffer = getAudioBufferForContext(ctx, rawIr, true);
-        const g = makeGain(1);
+        const g = makeGain(0);
+        const nowT = ctx.currentTime;
+        g.gain.setValueAtTime(0, nowT);
+        g.gain.linearRampToValueAtTime(0.85, nowT + 0.65);
         hallSend.connect(conv);
         conv.connect(g);
         g.connect(sum);
@@ -1392,7 +1341,10 @@ export function createCinematicEngine(ctx: AudioContext, bank: CinemaBank): Cine
       if (rawIr) {
         const conv = ctx.createConvolver();
         conv.buffer = getAudioBufferForContext(ctx, rawIr, true);
-        const g = makeGain(0.8);
+        const g = makeGain(0);
+        const nowT = ctx.currentTime;
+        g.gain.setValueAtTime(0, nowT);
+        g.gain.linearRampToValueAtTime(0.6, nowT + 0.5);
         roomSend.connect(conv);
         conv.connect(g);
         g.connect(sum);
@@ -1719,16 +1671,13 @@ export function createCinematicEngine(ctx: AudioContext, bank: CinemaBank): Cine
 
     set(g: number, tau = 1): PadVoiceHandle {
       if (this.dead || disposed) return this;
-      if (Math.abs(this.g - g) < 1e-4 && this.src) return this;
+      if (Math.abs(this.g - g) < 0.004 && this.src) return this;
       this.g = g;
       if (!this.src || !this.ampGain) {
         this.atk = tau * 3;
         return this;
       }
-      const p = this.ampGain.gain;
-      const nowT = ctx.currentTime;
-      hold(p, nowT);
-      p.setTargetAtTime(g, nowT, Math.max(0.005, tau));
+      this.ampGain.gain.setTargetAtTime(g, ctx.currentTime, Math.max(0.025, tau));
       return this;
     }
 
@@ -1741,17 +1690,19 @@ export function createCinematicEngine(ctx: AudioContext, bank: CinemaBank): Cine
     }
 
     cut(freq: number, tau = 0.6): PadVoiceHandle {
+      if (Math.abs(this.lp0 - freq) < 12 && this.src) return this;
       this.lp0 = freq;
       if (this.lpFilter && !this.dead && !disposed) {
-        this.lpFilter.frequency.setTargetAtTime(freq, ctx.currentTime, Math.max(0.01, tau));
+        this.lpFilter.frequency.setTargetAtTime(freq, ctx.currentTime, Math.max(0.025, tau));
       }
       return this;
     }
 
     low(freq: number, tau = 0.6): PadVoiceHandle {
+      if (Math.abs(this.hp0 - freq) < 8 && this.src) return this;
       this.hp0 = freq;
       if (this.hpFilter && !this.dead && !disposed) {
-        this.hpFilter.frequency.setTargetAtTime(freq, ctx.currentTime, Math.max(0.01, tau));
+        this.hpFilter.frequency.setTargetAtTime(freq, ctx.currentTime, Math.max(0.025, tau));
       }
       return this;
     }

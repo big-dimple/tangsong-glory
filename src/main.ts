@@ -61,7 +61,12 @@ import { enhanceMinimap } from './ui/tangsongMinimap';
 import { createTangSongLobby, type LobbyScreenContext } from './ui/tangsongLobby';
 import { mountTangSongDraftBar, type DraftBarHandle } from './ui/tangsongDraft';
 import { openMatchmakeOverlay } from './ui/tangsongMatchmake';
-import { installPrologueDebugHandle, stopActivePrologue } from './ui/tangsongPrologue';
+import {
+  installPrologueDebugHandle,
+  playStoryPrologue,
+  shouldAutoPlayStoryPrologue,
+  stopActivePrologue,
+} from './ui/tangsongPrologue';
 import { loadingCloseMs, syncMotionClasses } from './ui/tangsongMotion';
 import { createKillSealWatcher, stampResultSeal, type SealCue } from './ui/tangsongSeal';
 import { resetStealth, updateStealth } from './ui/tangsongStealth';
@@ -536,6 +541,10 @@ bootTangSongGlory({
 });
 
 syncMotionClasses();
+
+if (shouldAutoPlayStoryPrologue()) {
+  void playStoryPrologue({ explicitReplay: true, requireInteraction: true });
+}
 
 if (typeof window !== 'undefined') {
   const idle = (window as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => void }).requestIdleCallback;

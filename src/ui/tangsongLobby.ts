@@ -60,7 +60,7 @@ export function createTangSongLobby(ctx: LobbyScreenContext) {
   prologueBtn.addEventListener('click', () => {
     if (isBlocked()) return;
     replayingPrologue = true;
-    void playStoryPrologue({ explicitReplay: true }).finally(() => {
+    void playStoryPrologue({ explicitReplay: true, requireInteraction: true }).finally(() => {
       replayingPrologue = false;
     });
   });

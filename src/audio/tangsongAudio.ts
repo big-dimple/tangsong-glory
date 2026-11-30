@@ -7,7 +7,6 @@
  * 2. 局内音效（SFX）：保留纯程序化 WebAudio 五声古琴、古筝、琵琶、洞箫、竹笛、二胡、
  *    编钟、堂鼓与建鼓物理/节点合成声效，全量覆写引擎内建 r1 音效表。
  */
-import { playPluckedString } from './pluckedString';
 import { installTangSongSpace } from './tangsongSpace';
 import { tangsongHeroVoice } from './tangsongVoice';
 
@@ -179,78 +178,6 @@ function playInkPad(
   p.osc({ w: 'sine', f: safeHz(freqs[0] * 0.5), t, a, h, d: 0.95, g: 0.032 * vel, to: f });
 }
 
-/** 古筝拨奏：物理丝弦 + 指甲清脆触弦 + 温润共鸣 */
-function playGuzheng(
-  p: SynthPatchLike,
-  f: number,
-  t: number,
-  dur: number,
-  vel: number,
-): void {
-  const hz = safeHz(f);
-  const lpf = p.filt('lowpass', 820, 1.05);
-  p.ramp(lpf.frequency, [
-    [t, Math.min(7200, 1600 + 4200 * vel)],
-    [t + 0.1, Math.max(520, hz * 2.5)],
-    [t + dur + 0.28, Math.max(340, hz * 1.2)],
-  ]);
-  playPluckedString(p, hz, t, dur, 0.48 * vel, 0.72, lpf, undefined, 0.17);
-  p.osc({ w: 'sine', f: safeHz(hz * 2), t, a: 0.003, d: Math.min(0.16, dur * 0.45), g: 0.028 * vel, to: lpf });
-  p.noise({ k: 'pink', flt: 'bandpass', fc: Math.min(4200, Math.max(1500, hz * 2.8)), q: 1.1, t, a: 0.001, d: 0.011, g: 0.018 * vel });
-}
-
-/** 琵琶弹挑 / 轮指：近品脆拨 + 清晰木腔颗粒子 */
-function playPipa(
-  p: SynthPatchLike,
-  f: number,
-  t: number,
-  dur: number,
-  vel: number,
-  tremolo = false,
-): void {
-  const hz = safeHz(f);
-  const hits = tremolo ? 3 : 1;
-  const step = Math.min(0.046, dur * 0.28);
-  for (let i = 0; i < hits; i++) {
-    const ti = t + i * step;
-    const vi = vel * (i === 0 ? 1 : 0.74 - i * 0.11);
-    const body = p.filt('lowpass', Math.min(4600, hz * 3.8 + 900), 0.65);
-    playPluckedString(p, hz, ti, Math.max(0.11, dur * 0.56), 0.50 * vi, 0.82, body, undefined, 0.12);
-    p.noise({ k: 'pink', flt: 'bandpass', fc: 1950, q: 1.1, t: ti, a: 0.002, d: 0.013, g: 0.032 * vi });
-  }
-}
-
-/** 古琴低音 / 泛音（温厚走手音滑弦，靠内侧拨弦） */
-function playGuqin(
-  p: SynthPatchLike,
-  f: number,
-  t: number,
-  dur: number,
-  vel: number,
-  slideFrom?: number,
-): void {
-  const hz = safeHz(f);
-  const fStart = slideFrom ? safeHz(slideFrom) : hz;
-  const lpf = p.filt('lowpass', 920, 0.82);
-  p.ramp(lpf.frequency, [
-    [t, Math.min(3200, hz * 4.2 + 700 * vel)],
-    [t + 0.18, Math.max(240, hz * 2.1)],
-    [t + dur + 0.32, Math.max(180, hz * 1.25)],
-  ]);
-  playPluckedString(p, hz, t, dur, 0.56 * vel, 0.34, lpf, slideFrom ? fStart : undefined, 0.24);
-  p.osc({
-    w: 'sine',
-    f: safeHz(fStart * 0.5),
-    f1: slideFrom ? safeHz(hz * 0.5) : undefined,
-    ft: 0.16,
-    t,
-    a: 0.012,
-    h: dur * 0.35,
-    d: dur * 0.65 + 0.2,
-    g: 0.088 * vel,
-  });
-}
-
 /** 洞箫：温润竹腔 + 柔气声 + 婉转吟揉 */
 function playXiao(
   p: SynthPatchLike,
@@ -281,51 +208,6 @@ function playXiao(
   });
   p.osc({ w: 'triangle', f: safeHz(hz * 2), t: t + 0.02, a: 0.09, h: Math.max(0, h - 0.05), d: 0.16, g: 0.02 * vel, to: lpf });
   p.noise({ k: 'pink', flt: 'bandpass', fc: Math.min(2800, hz * 1.9), q: 1.0, t, a: 0.035, h: Math.max(0, h * 0.32), d: 0.13, g: 0.02 * vel });
-}
-
-/** 竹笛：清越明亮、笛膜泛音克制不刺耳 */
-function playDizi(
-  p: SynthPatchLike,
-  f: number,
-  t: number,
-  dur: number,
-  vel: number,
-  slideFrom?: number,
-): void {
-  const hz = safeHz(f);
-  const fStart = slideFrom ? safeHz(slideFrom) : hz * 0.996;
-  const h = Math.max(0, dur - 0.055);
-  const bore = p.filt('lowpass', Math.min(3400, hz * 3.5), 0.65);
-  p.osc({
-    w: 'sine',
-    f: fStart,
-    f1: hz,
-    ft: Math.min(0.065, dur * 0.24),
-    t,
-    a: 0.022,
-    h,
-    d: 0.18,
-    g: 0.2 * vel,
-    vib: 6.5,
-    vr: 5.6,
-    vd: 0.16,
-    to: bore,
-  });
-  p.osc({
-    w: 'reed',
-    f: hz,
-    det: 4,
-    t: t + 0.012,
-    a: 0.04,
-    h: Math.max(0, h - 0.02),
-    d: 0.15,
-    g: 0.038 * vel,
-    vib: 6.5,
-    vr: 5.6,
-    vd: 0.18,
-    to: bore,
-  });
-  p.noise({ k: 'pink', flt: 'bandpass', fc: Math.min(3600, hz * 2.2), q: 1.1, t, a: 0.008, d: 0.075, g: 0.035 * vel });
 }
 
 /** 二胡：双琴筒共振峰 + 柔润起弓 + 深情揉弦 */
@@ -370,30 +252,6 @@ function playTangHorn(
   p.osc({ w: 'reed', f: hz, det: 4, t, a: 0.06, h, d: 0.2, g: 0.095 * vel, to: lpf });
 }
 
-/** 青铜编钟 / 玉磬：青铜泛音击槌 + 庄严基音余韵 */
-function playBianzhong(
-  p: SynthPatchLike,
-  f: number,
-  t: number,
-  dur: number,
-  vel: number,
-): void {
-  const hz = safeHz(f);
-  p.fm({ f: hz, ratio: 2.42, idx: 0.45 + 1.15 * vel, idx1: 0.02, idt: Math.min(0.14, dur * 0.25), t, a: 0.002, d: dur, g: 0.16 * vel });
-  p.osc({ w: 'sine', f: hz, t, a: 0.002, d: dur * 0.92, g: 0.14 * vel });
-  p.osc({ w: 'sine', f: safeHz(hz * 2), t, a: 0.002, d: dur * 0.36, g: 0.042 * vel });
-  // 钟体分音：小三度的「侧鼓音」、八度与其上的非谐分音，衰减逐级加快——金属钟体而不是电子铃
-  p.ring(hz, [1.19, 2.0, 2.52], { t, a: 0.002, d: dur * 0.62, g: 0.03 * vel });
-}
-
-/** 石磬：板振动的非谐分音，起音干脆、余音清而短 */
-function playQing(p: SynthPatchLike, f: number, t: number, dur: number, vel: number): void {
-  const hz = safeHz(f);
-  p.ring(hz, [1, 1.52, 2.38, 3.41], { t, a: 0.0015, d: dur, g: 0.12 * vel });
-  p.osc({ w: 'sine', f: safeHz(hz * 0.5), t, a: 0.004, d: dur * 0.7, g: 0.045 * vel });
-  p.noise({ k: 'pink', flt: 'bandpass', fc: Math.min(9000, hz * 3.2), q: 2.2, t, a: 0.001, d: 0.012, g: 0.06 * vel });
-}
-
 /** 印身（木）：硬木印章磕在案上的一声短促闷响 */
 function playSealWood(p: SynthPatchLike, t: number, vel: number, pitch = 1): void {
   p.osc({ w: 'triangle', f: 520 * pitch, f1: 430 * pitch, ft: 0.04, t, a: 0.001, d: 0.07, g: 0.34 * vel });
@@ -424,9 +282,9 @@ function playTanggu(p: SynthPatchLike, t: number, vel: number, pitchScale = 1.0)
 }
 
 function playWoodblock(p: SynthPatchLike, t: number, vel: number, hi = true): void {
-  const f = hi ? 1320 : 880;
-  p.osc({ w: 'triangle', f, f1: f * 0.92, ft: 0.03, t, a: 0.001, d: 0.048, g: 0.24 * vel });
-  p.osc({ f: f * 1.62, t, a: 0.001, d: 0.025, g: 0.12 * vel });
+  const f = hi ? 720 : 520;
+  p.osc({ w: 'triangle', f, f1: f * 0.88, ft: 0.03, t, a: 0.001, d: 0.048, g: 0.24 * vel });
+  p.osc({ f: f * 1.48, t, a: 0.001, d: 0.022, g: 0.1 * vel });
 }
 
 function playGongCrash(p: SynthPatchLike, t: number, vel: number, dur = 2.4): void {
@@ -872,10 +730,8 @@ export function createTangSongMusic(mixer: AudioMixerLike): MusicController {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 4. 全量重塑引擎内建 SFX 声效表 r1（彻底去除科幻合成感）
+// 4. 全量重塑引擎内建 SFX 声效表 r1（彻底去除科幻合成感与叮当音阶点音）
 // ─────────────────────────────────────────────────────────────────────────────
-const PENTA_D = [62, 64, 67, 69, 71, 74, 76, 79, 81];
-
 export function attachTangSongSfx(
   mixer: AudioMixerLike,
   r1?: Record<string, SfxEntryLike>,
@@ -885,7 +741,6 @@ export function attachTangSongSfx(
   tangsongHeroVoice.attachMixer(mixer);
 
   const patchedKeys = new Set<string>();
-  let uiStep = 0;
 
   const patch = (key: string, fn: (p: SynthPatchLike, v?: number) => void, meta?: Partial<SfxEntryLike>) => {
     if (!r1) return;
@@ -900,21 +755,65 @@ export function attachTangSongSfx(
     patchedKeys.add(key);
   };
 
-  /** 唐宋礼乐连奏辅助（用于击杀/升级/多杀等国风器乐短句） */
-  const playPentatonicPhrase = (
+  /** 温润红木/竹简轻叩（取代廉价叮咚 UI 点音） */
+  const playWoodTap = (p: SynthPatchLike, t = 0, baseHz = 210, gain = 0.24) => {
+    const hz = safeHz(baseHz);
+    p.osc({ w: 'triangle', f: hz, f1: Math.max(68, hz * 0.48), ft: 0.028, t, a: 0.001, d: 0.04, g: gain });
+    p.noise({ k: 'pink', flt: 'bandpass', fc: Math.min(920, hz * 3.4), q: 1.5, t, a: 0.001, d: 0.022, g: gain * 0.55 });
+  };
+
+  /** 宣纸/素帛破风掠声（暖中低频气流感，绝无高频电子丝鸣） */
+  const playSilkWhoosh = (
     p: SynthPatchLike,
-    notes: number[],
-    stepSec: number,
-    dur: number,
-    vel: number,
-    instrument: 'guzheng' | 'pipa' | 'bianzhong',
+    t = 0,
+    fc0 = 420,
+    fc1 = 1050,
+    dur = 0.18,
+    gain = 0.3,
   ) => {
-    notes.forEach((m, idx) => {
-      const t = idx * stepSec;
-      if (instrument === 'guzheng') playGuzheng(p, midi(m), t, dur, vel);
-      else if (instrument === 'pipa') playPipa(p, midi(m), t, dur, vel);
-      else playBianzhong(p, midi(m), t, dur, vel);
+    p.noise({
+      k: 'pink',
+      flt: 'bandpass',
+      fc: fc0,
+      fc1,
+      fct: dur,
+      q: 1.25,
+      t,
+      a: Math.min(0.02, dur * 0.16),
+      d: dur,
+      g: gain,
     });
+  };
+
+  /** 软槌厚铜沉钟（严格压在 110..245 Hz 基频、低通 <= 620 Hz，温厚无叮当亮鸣） */
+  const playDeepBronze = (
+    p: SynthPatchLike,
+    t = 0,
+    baseHz = 147,
+    dur = 0.55,
+    gain = 0.24,
+  ) => {
+    const hz = Math.min(247, Math.max(96, safeHz(baseHz)));
+    const lp = p.filt('lowpass', 620, 0.7);
+    p.osc({ w: 'sine', f: hz, t, a: 0.008, d: dur, g: gain, to: lp });
+    p.osc({ w: 'triangle', f: safeHz(hz * 1.5), t, a: 0.01, d: dur * 0.65, g: gain * 0.34, to: lp });
+    p.osc({ w: 'sine', f: safeHz(hz * 0.5), t, a: 0.012, d: dur * 0.8, g: gain * 0.45, to: lp });
+    p.noise({ k: 'brown', flt: 'lowpass', fc: 380, t, a: 0.002, d: 0.045, g: gain * 0.42 });
+  };
+
+  /** 低音区古琴按弦单音（仅作单拍厚底，绝不走高八度音阶） */
+  const playLowGuqin = (
+    p: SynthPatchLike,
+    t = 0,
+    freq = 147,
+    dur = 0.36,
+    gain = 0.2,
+  ) => {
+    const hz = Math.min(247, Math.max(92, safeHz(freq)));
+    const lp = p.filt('lowpass', 820, 0.72);
+    p.osc({ w: 'triangle', f: hz, t, a: 0.005, d: dur, g: gain, to: lp });
+    p.osc({ w: 'sine', f: safeHz(hz * 0.5), t, a: 0.008, d: dur * 0.9, g: gain * 0.42, to: lp });
+    p.noise({ k: 'pink', flt: 'bandpass', fc: 420, q: 1.2, t, a: 0.002, d: 0.028, g: gain * 0.25 });
   };
 
   if (r1) {
@@ -928,50 +827,49 @@ export function attachTangSongSfx(
     if (orderBase && !r1.ui_order_gather) {
       r1.ui_order_gather = { ...orderBase };
     }
-    // ── UI 全系：白玉碰磬 + 宣纸翻卷 + 五声古筝 ──
+    // ── UI 全系：竹简微拂 / 红木按印 / 沉鼓低铜（彻底告别叮当点音） ──
     patch('ui_hover', (p) => {
-      playGuqin(p, midi(74), 0, 0.075, 0.18);
+      playSilkWhoosh(p, 0, 320, 620, 0.055, 0.12);
     });
     patch('ui_click', (p) => {
-      playGuzheng(p, midi(74), 0, 0.14, 0.58);
-      p.osc({ w: 'sine', f: 420, f1: 280, ft: 0.03, a: 0.001, d: 0.035, g: 0.22 });
+      playWoodTap(p, 0, 205, 0.26);
+      playSilkWhoosh(p, 0, 520, 820, 0.04, 0.08);
     });
     patch('ui_select', (p) => {
-      const m = PENTA_D[uiStep++ % 5] + 12;
-      playGuzheng(p, midi(m), 0, 0.34, 0.72);
-      p.noise({ flt: 'bandpass', fc: 2200, q: 1.5, a: 0.003, d: 0.045, g: 0.12 });
+      playWoodTap(p, 0, 185, 0.28);
+      playSilkWhoosh(p, 0.01, 460, 1080, 0.085, 0.18);
+      playLowGuqin(p, 0.01, 146.8, 0.24, 0.14);
     });
     patch('ui_confirm', (p) => {
-      playBianzhong(p, midi(74), 0, 0.32, 0.72);
-      playBianzhong(p, midi(81), 0.055, 0.45, 0.82);
+      playSealWood(p, 0, 0.72, 1.04);
+      playTanggu(p, 0.005, 0.52, 0.96);
+      playDeepBronze(p, 0.015, 146.8, 0.42, 0.2);
     });
     patch('ui_back', (p) => {
-      playGuzheng(p, midi(74), 0, 0.18, 0.55);
-      playGuzheng(p, midi(69), 0.05, 0.24, 0.48);
-      p.noise({ k: 'pink', flt: 'bandpass', fc: 1400, fc1: 700, q: 1.4, a: 0.005, d: 0.07, g: 0.1 });
+      playWoodTap(p, 0, 165, 0.2);
+      playSilkWhoosh(p, 0, 960, 340, 0.09, 0.14);
     });
     patch('ui_buy', (p) => {
-      p.ring(2200, [1, 1.52, 2.38], { a: 0.001, d: 0.16, g: 0.16 });
-      p.ring(2850, [1, 1.48], { t: 0.045, a: 0.001, d: 0.18, g: 0.18 });
-      playBianzhong(p, midi(81), 0.07, 0.28, 0.65);
+      playWoodTap(p, 0, 320, 0.24);
+      playWoodTap(p, 0.055, 420, 0.2);
+      playDeepBronze(p, 0.03, 196, 0.28, 0.16);
     });
     patch('ui_ready', (p) => {
       playWarDrum(p, 0, 0.85, 0.9);
-      playBianzhong(p, midi(74), 0.03, 0.55, 0.85);
-      playBianzhong(p, midi(81), 0.11, 0.65, 0.9);
+      playDeepBronze(p, 0.02, 146.8, 0.65, 0.26);
+      playTangHorn(p, midi(50), 0.04, 0.42, 0.48);
     });
     patch('ui_error', (p) => {
       playWoodblock(p, 0, 0.65, false);
       playWoodblock(p, 0.06, 0.52, false);
     });
     patch('ui_countdown', (p) => {
-      playWoodblock(p, 0, 0.72, true);
-      playBianzhong(p, midi(79), 0, 0.35, 0.5);
+      playTanggu(p, 0, 0.55, 1.0);
+      playWoodTap(p, 0, 175, 0.24);
     });
     patch('ui_order_gather', (p) => {
-      playTanggu(p, 0, 0.58, 1.04);
-      playBianzhong(p, midi(74), 0.015, 0.32, 0.7);
-      playGuzheng(p, midi(81), 0.055, 0.38, 0.74);
+      playWarDrum(p, 0, 0.65, 0.96);
+      playTangHorn(p, midi(50), 0.02, 0.36, 0.65);
     });
 
     // ── 秦琼 (panyue)：短促干脆的沉钢挥锏 + 拳肉实感闷砸 ──
@@ -1012,7 +910,7 @@ export function attachTangSongSfx(
     });
     patch('fx_panyue_s2_cast', (p) => {
       p.ring(520, [1, 1.49, 2.12], { a: 0.002, d: 0.34, g: 0.22 });
-      playBianzhong(p, midi(62), 0, 0.3, 0.52);
+      playDeepBronze(p, 0, 146.8, 0.34, 0.22);
     });
     patch('fx_panyue_ult_leap', (p) => {
       p.noise({ k: 'pink', flt: 'bandpass', fc: 280, fc1: 1120, q: 0.9, a: 0.02, d: 0.26, g: 0.38 });
@@ -1023,7 +921,7 @@ export function attachTangSongSfx(
       playGongCrash(p, 0.02, 0.75, 1.0);
     });
     patch('area_panyue_aura', (p) => {
-      playBianzhong(p, midi(50), 0, 0.48, 0.45);
+      playDeepBronze(p, 0, 146.8, 0.48, 0.24);
       p.ring(415, [1, 1.48], { t: 0.02, a: 0.02, d: 0.45, g: 0.15 });
     });
     patch('area_panyue_fissure', (p) => {
@@ -1031,284 +929,277 @@ export function attachTangSongSfx(
       p.noise({ k: 'brown', flt: 'lowpass', fc: 780, fc1: 180, a: 0.005, d: 0.55, g: 0.42 });
     });
 
-    // ── 花蕊夫人 (chijin)：凌风细剑短疾破风 + 干净利刃入肉（去除上扬口哨电子音） ──
+    // ── 花蕊夫人 (chijin)：凌风细剑短疾破风 + 干净利刃入肉（无叮当钟响） ──
     patch('atk_chijin_swing', (p) => {
-      p.noise({ k: 'white', flt: 'bandpass', fc: 2600, fc1: 4800, fct: 0.055, q: 1.8, a: 0.003, d: 0.072, g: 0.34 });
-      p.noise({ k: 'pink', flt: 'bandpass', fc: 1400, fc1: 2600, fct: 0.055, q: 1.2, a: 0.004, d: 0.068, g: 0.22 });
-      p.ring(2900, [1, 1.41], { t: 0.01, a: 0.001, d: 0.045, g: 0.07 });
+      p.noise({ k: 'white', flt: 'bandpass', fc: 1800, fc1: 3200, fct: 0.055, q: 1.6, a: 0.003, d: 0.072, g: 0.28 });
+      p.noise({ k: 'pink', flt: 'bandpass', fc: 920, fc1: 1850, fct: 0.055, q: 1.2, a: 0.004, d: 0.068, g: 0.26 });
     }, { len: 0.13, rev: 0.03 });
     patch('atk_chijin_hit', (p) => {
-      p.osc({ f: 172, f1: 78, ft: 0.035, a: 0.001, d: 0.072, g: 0.32 });
-      p.ring(p.rr(1420, 1580), [1, 1.42], { a: 0.001, d: 0.078, g: 0.18 });
-      p.noise({ k: 'pink', flt: 'bandpass', fc: 2800, q: 0.9, a: 0.001, d: 0.028, g: 0.28 });
+      p.osc({ f: 172, f1: 78, ft: 0.035, a: 0.001, d: 0.072, g: 0.34 });
+      p.ring(740, [1, 1.42], { a: 0.001, d: 0.068, g: 0.16 });
+      p.noise({ k: 'pink', flt: 'bandpass', fc: 1900, q: 0.9, a: 0.001, d: 0.028, g: 0.28 });
     }, { len: 0.14, rev: 0.04 });
     patch('cast_chijin_s1', (p) => {
-      p.noise({ flt: 'bandpass', fc: 2200, fc1: 5200, q: 1.4, a: 0.01, d: 0.16, g: 0.38 });
-      playGuzheng(p, midi(79), 0, 0.22, 0.7);
-      p.ring(2180, [1, 1.5], { a: 0.002, d: 0.2, g: 0.2 });
+      playSilkWhoosh(p, 0, 900, 2600, 0.17, 0.36);
+      p.ring(820, [1, 1.48], { a: 0.002, d: 0.18, g: 0.18 });
+      playTanggu(p, 0, 0.45, 1.05);
     });
     patch('cast_chijin_s2', (p) => {
-      p.noise({ k: 'pink', flt: 'bandpass', fc: 1800, fc1: 4200, q: 1.1, a: 0.01, d: 0.18, g: 0.35 });
-      playPipa(p, midi(74), 0, 0.14, 0.68);
-      playPipa(p, midi(81), 0.06, 0.18, 0.72);
+      playSilkWhoosh(p, 0, 780, 2200, 0.18, 0.34);
+      playLowGuqin(p, 0, 196, 0.22, 0.2);
     });
     patch('cast_chijin_ult', (p) => {
-      playPentatonicPhrase(p, [74, 79, 81, 86], 0.045, 0.34, 0.72, 'guzheng');
-      p.ring(1760, [1, 1.48, 2.15], { t: 0.04, a: 0.004, d: 0.48, g: 0.22 });
-      p.noise({ k: 'pink', flt: 'bandpass', fc: 2400, fc1: 4800, q: 1.0, a: 0.05, d: 0.42, g: 0.36 });
+      playWarDrum(p, 0, 0.72, 1.05);
+      playGongCrash(p, 0.02, 0.56, 0.72);
+      playSilkWhoosh(p, 0.02, 850, 2800, 0.38, 0.38);
+      p.ring(760, [1, 1.46], { t: 0.04, a: 0.004, d: 0.34, g: 0.18 });
     });
     patch('fx_chijin_passive_hit', (p) => {
-      p.ring(1680, [1, 1.46], { a: 0.001, d: 0.2, g: 0.2 });
-      playGuzheng(p, midi(86), 0.02, 0.26, 0.55);
+      p.ring(780, [1, 1.46], { a: 0.001, d: 0.16, g: 0.18 });
+      playTanggu(p, 0, 0.42, 1.18);
     });
     patch('fx_chijin_s1_slash', (p) => {
-      p.noise({ k: 'white', flt: 'bandpass', fc: 2400, fc1: 5800, q: 1.6, a: 0.004, d: 0.14, g: 0.34 });
-      p.ring(2240, [1, 1.44], { a: 0.001, d: 0.16, g: 0.18 });
+      playSilkWhoosh(p, 0, 1100, 3200, 0.14, 0.34);
+      p.ring(880, [1, 1.44], { a: 0.001, d: 0.14, g: 0.16 });
     });
     patch('fx_chijin_s2_dash', (p) => {
-      p.noise({ k: 'pink', flt: 'bandpass', fc: 1600, fc1: 4200, q: 1.2, a: 0.008, d: 0.16, g: 0.32 });
-      playPipa(p, midi(81), 0.01, 0.16, 0.62);
+      playSilkWhoosh(p, 0, 900, 2400, 0.15, 0.32);
+      playTanggu(p, 0, 0.38, 1.15);
     });
     patch('fx_chijin_ult_start', (p) => {
-      playGongCrash(p, 0, 0.45, 0.65);
-      playPentatonicPhrase(p, [74, 81, 86], 0.04, 0.28, 0.7, 'pipa');
+      playGongCrash(p, 0, 0.48, 0.68);
+      playWarDrum(p, 0.01, 0.7, 1.05);
+      playSilkWhoosh(p, 0.02, 700, 2400, 0.28, 0.34);
     });
     patch('fx_chijin_ult_tick', (p) => {
-      p.noise({ flt: 'bandpass', fc: 2800, fc1: 5600, q: 1.6, a: 0.004, d: 0.09, g: 0.24 });
-      p.ring(2200, [1, 1.41], { a: 0.001, d: 0.12, g: 0.14 });
+      p.noise({ flt: 'bandpass', fc: 1450, fc1: 2800, q: 1.5, a: 0.004, d: 0.085, g: 0.22 });
+      p.ring(820, [1, 1.41], { a: 0.001, d: 0.09, g: 0.12 });
     });
     patch('area_chijin_spin', (p) => {
-      p.noise({ k: 'pink', flt: 'bandpass', fc: 2200, fc1: 4600, q: 1.2, a: 0.02, d: 0.36, g: 0.26 });
-      p.ring(1980, [1, 1.5], { t: 0.04, a: 0.01, d: 0.28, g: 0.14 });
+      playSilkWhoosh(p, 0, 1100, 2500, 0.34, 0.28);
+      playLowGuqin(p, 0.02, 146.8, 0.34, 0.18);
     });
 
-    // ── 苏轼 / 刘娥 (xingli)：短促拂袖点弦 + 墨浪玉磬点水（收紧余韵，不拖泥带水） ──
+    // ── 苏轼 / 刘娥 (xingli)：拂袖墨浪破空 + 低音厚玉印/古琴单弦（零高频磬铃点音） ──
     patch('atk_xingli_charge', (p) => {
-      p.noise({ k: 'pink', flt: 'bandpass', fc: 1800, fc1: 2800, q: 1.6, a: 0.005, d: 0.05, g: 0.18 });
-      p.osc({ w: 'sine', f: midi(74), a: 0.002, d: 0.045, g: 0.09 });
+      playSilkWhoosh(p, 0, 480, 980, 0.06, 0.16);
     }, { len: 0.1, rev: 0.03 });
-    patch('atk_xingli_launch', (p, v = 0) => {
-      const hz = midi(PENTA_D[Math.abs(Math.round(v)) % PENTA_D.length]);
-      p.osc({ w: 'triangle', f: hz, a: 0.001, d: 0.088, g: 0.34 });
-      p.osc({ w: 'sine', f: safeHz(hz * 2), a: 0.001, d: 0.052, g: 0.11 });
-      p.noise({ k: 'pink', flt: 'bandpass', fc: 2600, fc1: 1400, fct: 0.065, q: 1.5, a: 0.002, d: 0.072, g: 0.38 });
+    patch('atk_xingli_launch', (p) => {
+      playSilkWhoosh(p, 0, 980, 420, 0.075, 0.32);
+      playLowGuqin(p, 0, p.rr(142, 168), 0.12, 0.24);
     }, { len: 0.15, rev: 0.05 });
     patch('atk_xingli_hit', (p) => {
-      playQing(p, midi(81), 0, 0.095, 0.42);
-      p.osc({ f: 260, f1: 125, ft: 0.03, a: 0.001, d: 0.055, g: 0.22 });
-      p.noise({ k: 'pink', flt: 'bandpass', fc: 1600, q: 1.2, a: 0.001, d: 0.032, g: 0.24 });
+      p.osc({ f: 210, f1: 98, ft: 0.035, a: 0.001, d: 0.065, g: 0.28 });
+      p.noise({ k: 'pink', flt: 'bandpass', fc: 1100, fc1: 420, q: 1.1, a: 0.001, d: 0.042, g: 0.26 });
     }, { len: 0.14, rev: 0.05 });
     patch('cast_xingli_s1', (p) => {
-      playGuzheng(p, midi(74), 0, 0.25, 0.75);
-      playXiao(p, midi(81), 0.03, 0.3, 0.75);
+      playSilkWhoosh(p, 0, 520, 1500, 0.18, 0.28);
+      playLowGuqin(p, 0, 146.8, 0.28, 0.24);
+      playXiao(p, midi(69), 0.03, 0.28, 0.58);
     });
     patch('xingli_s1_fly', (p) => {
-      playDizi(p, midi(86), 0, 0.2, 0.45);
-      p.noise({ k: 'pink', flt: 'bandpass', fc: 1900, fc1: 2800, q: 2.0, a: 0.01, d: 0.16, g: 0.14 });
+      playSilkWhoosh(p, 0, 820, 1550, 0.16, 0.18);
+      playXiao(p, midi(74), 0, 0.18, 0.35);
     });
     patch('xingli_s1_hit', (p) => {
-      playGuzheng(p, midi(79), 0, 0.28, 0.76);
-      playBianzhong(p, midi(86), 0, 0.28, 0.58);
+      playWarDrum(p, 0, 0.45, 1.1);
+      playLowGuqin(p, 0, 196, 0.24, 0.22);
+      p.noise({ k: 'pink', flt: 'lowpass', fc: 1100, a: 0.002, d: 0.09, g: 0.24 });
     });
     patch('cast_xingli_s2', (p) => {
-      playPentatonicPhrase(p, [62, 69, 74, 79], 0.04, 0.35, 0.68, 'guzheng');
-      playBianzhong(p, midi(74), 0.12, 0.45, 0.62);
+      playWarDrum(p, 0, 0.56, 0.92);
+      playSilkWhoosh(p, 0.02, 320, 1180, 0.28, 0.34);
+      playDeepBronze(p, 0.04, 146.8, 0.48, 0.26);
     });
     patch('cast_xingli_ult', (p) => {
-      playBianzhong(p, midi(62), 0, 0.65, 0.85);
-      playPentatonicPhrase(p, [74, 79, 81, 86], 0.045, 0.55, 0.72, 'guzheng');
+      playWarDrum(p, 0, 0.88, 0.72);
+      playDeepBronze(p, 0.02, 110, 0.75, 0.34);
+      p.noise({ k: 'brown', flt: 'lowpass', fc: 920, fc1: 240, a: 0.02, d: 0.52, g: 0.4 });
     });
     patch('cast_liue_s1', (p) => {
-      playGuqin(p, midi(62), 0, 0.3, 0.64);
-      playBianzhong(p, midi(74), 0.04, 0.38, 0.55);
+      playLowGuqin(p, 0, 146.8, 0.28, 0.24);
+      playDeepBronze(p, 0.03, 185, 0.36, 0.22);
     });
     patch('cast_liue_s2', (p) => {
-      playGuqin(p, midi(69), 0, 0.35, 0.65);
-      playBianzhong(p, midi(81), 0.09, 0.5, 0.48);
-      playBianzhong(p, midi(74), 0.2, 0.55, 0.5);
+      playSealWood(p, 0, 0.75, 0.92);
+      playDeepBronze(p, 0.03, 146.8, 0.48, 0.24);
     });
     patch('cast_liue_ult', (p) => {
-      playWarDrum(p, 0, 0.52, 0.8);
-      playBianzhong(p, midi(62), 0.03, 0.75, 0.72);
-      playPentatonicPhrase(p, [69, 74, 81], 0.11, 0.65, 0.58, 'bianzhong');
+      playWarDrum(p, 0, 0.78, 0.76);
+      playDeepBronze(p, 0.02, 123.5, 0.78, 0.32);
+      playSealThump(p, 0.04, 0.9, 0.85);
     });
     patch('fx_xingli_passive_burst', (p) => {
-      playBianzhong(p, midi(74), 0, 0.36, 0.72);
-      playGuzheng(p, midi(86), 0.03, 0.32, 0.72);
+      playWarDrum(p, 0, 0.62, 0.98);
+      playDeepBronze(p, 0.01, 165, 0.36, 0.24);
     });
     patch('fx_xingli_s1_cast', (p) => {
-      playGuzheng(p, midi(76), 0, 0.22, 0.65);
+      playLowGuqin(p, 0, 164.8, 0.22, 0.2);
     });
     patch('fx_xingli_s2_burst', (p) => {
-      playPentatonicPhrase(p, [79, 74, 69], 0.035, 0.28, 0.72, 'guzheng');
-      playWarDrum(p, 0.04, 0.45, 1.15);
+      playWarDrum(p, 0.02, 0.65, 1.06);
+      playSilkWhoosh(p, 0, 960, 260, 0.22, 0.28);
     });
     patch('fx_xingli_ult_cast', (p) => {
-      playBianzhong(p, midi(69), 0, 0.55, 0.75);
-      playXiao(p, midi(81), 0.04, 0.45, 0.65);
+      playDeepBronze(p, 0, 146.8, 0.55, 0.26);
+      playXiao(p, midi(69), 0.04, 0.42, 0.54);
     });
     patch('fx_xingli_meteor', (p) => {
-      playWarDrum(p, 0, 0.62, 1.15);
-      playBianzhong(p, midi(79), 0.01, 0.42, 0.72);
+      playWarDrum(p, 0, 0.68, 1.1);
+      playDeepBronze(p, 0.01, 130.8, 0.38, 0.24);
     });
     patch('area_xingli_well', (p) => {
-      playGuqin(p, midi(62), 0, 0.45, 0.55);
-      playInkPad(p, [midi(62), midi(69), midi(74)], 0, 0.45, 0.45, 1.1);
+      playLowGuqin(p, 0, 146.8, 0.45, 0.24);
+      playInkPad(p, [midi(50), midi(57), midi(62)], 0, 0.45, 0.42, 0.95);
     });
     patch('area_xingli_storm', (p) => {
-      playPentatonicPhrase(p, [74, 79, 81, 86], 0.06, 0.3, 0.55, 'pipa');
+      playSilkWhoosh(p, 0, 380, 1080, 0.34, 0.28);
+      playDeepBronze(p, 0.02, 130.8, 0.38, 0.2);
     });
 
-    // ── 文成公主 (fengling)：彻底删掉弹簧拨弦，改成干脆弦响 + 利箭破空「嗖/咻」风声 ──
+    // ── 文成公主 (fengling)：利箭破空 + 清萧长风（去掉铃响音阶） ──
     patch('atk_fengling_draw', (p) => {
       p.noise({ k: 'pink', flt: 'bandpass', fc: 720, fc1: 1250, q: 1.8, a: 0.006, d: 0.055, g: 0.18 });
     }, { len: 0.12, rev: 0.02 });
     patch('atk_fengling_launch', (p) => {
-      // 极短实木弓弰回弹闷响（无滑音弹簧味）
       p.noise({ k: 'brown', flt: 'lowpass', fc: 320, a: 0.001, d: 0.02, g: 0.24 });
       p.osc({ w: 'triangle', f: 145, f1: 92, ft: 0.018, a: 0.001, d: 0.024, g: 0.16 });
-      // 高速羽箭划破空气的「咻——嗖——」降频风切声
-      p.noise({ k: 'white', flt: 'bandpass', fc: 5400, fc1: 2100, fct: 0.095, q: 2.3, a: 0.004, h: 0.012, d: 0.115, g: 0.44 });
-      p.noise({ k: 'pink', flt: 'bandpass', fc: 3600, fc1: 1500, fct: 0.088, q: 1.4, a: 0.004, h: 0.01, d: 0.105, g: 0.30 });
+      p.noise({ k: 'white', flt: 'bandpass', fc: 4200, fc1: 1800, fct: 0.095, q: 2.1, a: 0.004, h: 0.012, d: 0.115, g: 0.36 });
+      p.noise({ k: 'pink', flt: 'bandpass', fc: 2800, fc1: 1200, fct: 0.088, q: 1.4, a: 0.004, h: 0.01, d: 0.105, g: 0.26 });
     }, { len: 0.17, rev: 0.03 });
     patch('atk_fengling_hit', (p) => {
       p.osc({ w: 'triangle', f: 240, f1: 105, ft: 0.028, a: 0.001, d: 0.048, g: 0.34 });
-      p.noise({ k: 'pink', flt: 'bandpass', fc: 2200, q: 1.2, a: 0.001, d: 0.026, g: 0.36 });
-      p.osc({ w: 'sine', f: 760, f1: 480, ft: 0.016, a: 0.001, d: 0.022, g: 0.14 });
+      p.noise({ k: 'pink', flt: 'bandpass', fc: 1900, q: 1.2, a: 0.001, d: 0.026, g: 0.34 });
     }, { len: 0.12, rev: 0.03 });
     patch('cast_fengling_s1', (p) => {
-      p.osc({ w: 'glass', f: 1680, f1: 2450, ft: 0.16, a: 0.004, d: 0.24, g: 0.26 });
-      p.noise({ flt: 'bandpass', fc: 3600, fc1: 6800, q: 1.4, a: 0.002, d: 0.16, g: 0.38 });
-      playPipa(p, midi(81), 0, 0.22, 0.72);
+      p.noise({ flt: 'bandpass', fc: 2600, fc1: 4200, q: 1.4, a: 0.002, d: 0.16, g: 0.34 });
+      playLowGuqin(p, 0, 196, 0.22, 0.24);
     });
     patch('fengling_s1_fly', (p) => {
-      p.noise({ k: 'white', flt: 'bandpass', fc: 3200, fc1: 5600, q: 2.2, a: 0.005, d: 0.14, g: 0.22 });
-      p.osc({ w: 'glass', f: 1840, f1: 1420, ft: 0.12, a: 0.002, d: 0.12, g: 0.14 });
+      p.noise({ k: 'pink', flt: 'bandpass', fc: 2200, fc1: 3800, q: 1.9, a: 0.005, d: 0.14, g: 0.22 });
     });
     patch('fengling_s1_hit', (p) => {
-      playWoodblock(p, 0, 0.85, true);
-      p.ring(1540, [1, 1.5], { a: 0.001, d: 0.16, g: 0.2 });
+      playWoodblock(p, 0, 0.72, false);
+      p.ring(740, [1, 1.5], { a: 0.001, d: 0.14, g: 0.16 });
     });
     patch('cast_fengling_s2', (p) => {
-      p.noise({ k: 'pink', flt: 'bandpass', fc: 1400, fc1: 3200, q: 1.2, a: 0.005, d: 0.16, g: 0.36 });
-      playDizi(p, midi(86), 0, 0.22, 0.62);
+      playSilkWhoosh(p, 0, 900, 2400, 0.16, 0.32);
+      playXiao(p, midi(74), 0, 0.22, 0.48);
     });
     patch('cast_fengling_ult', (p) => {
-      playPentatonicPhrase(p, [74, 79, 81, 86, 91], 0.045, 0.22, 0.78, 'pipa');
-      playBianzhong(p, midi(86), 0.12, 0.55, 0.72);
+      playWarDrum(p, 0, 0.65, 0.96);
+      playSilkWhoosh(p, 0.02, 720, 2600, 0.36, 0.38);
+      playTangHorn(p, midi(57), 0.04, 0.42, 0.6);
     });
     patch('fx_fengling_s1_cast', (p) => {
-      playPipa(p, midi(86), 0, 0.16, 0.62);
+      playLowGuqin(p, 0, 220, 0.16, 0.2);
     });
     patch('fx_fengling_s2_dash', (p) => {
-      p.noise({ k: 'pink', flt: 'bandpass', fc: 1800, fc1: 3600, q: 1.3, a: 0.005, d: 0.14, g: 0.28 });
-      playDizi(p, midi(91), 0, 0.16, 0.52);
+      playSilkWhoosh(p, 0, 1100, 2600, 0.14, 0.26);
     });
     patch('fx_fengling_ult_cast', (p) => {
-      playPipa(p, midi(81), 0, 0.22, 0.72, true);
-      playDizi(p, midi(86), 0.04, 0.32, 0.62);
+      playSilkWhoosh(p, 0, 900, 2200, 0.28, 0.28);
+      playXiao(p, midi(74), 0.04, 0.3, 0.5);
     });
     patch('fx_fengling_ult_tick', (p) => {
-      playWoodblock(p, 0, 0.5, true);
-      p.noise({ k: 'white', flt: 'bandpass', fc: 3800, fc1: 6200, q: 1.6, a: 0.001, d: 0.06, g: 0.24 });
+      playWoodblock(p, 0, 0.38, false);
+      p.noise({ k: 'pink', flt: 'bandpass', fc: 2200, fc1: 3600, q: 1.5, a: 0.001, d: 0.055, g: 0.2 });
     });
     patch('area_fengling_rain', (p) => {
-      p.scatter(4, 0, 0.28, (ti, idx) => {
-        playWoodblock(p, ti, 0.32, idx % 2 === 0);
-        p.noise({ flt: 'bandpass', fc: 3600, q: 1.8, t: ti, a: 0.001, d: 0.05, g: 0.16 });
+      p.scatter(4, 0, 0.28, (ti) => {
+        playWoodblock(p, ti, 0.26, false);
+        p.noise({ k: 'pink', flt: 'bandpass', fc: 2100, q: 1.5, t: ti, a: 0.001, d: 0.05, g: 0.14 });
       });
     });
 
-    // ── 辛弃疾 (yeque)：短快冷冽刀锋破空 + 清脆刺击确认 ──
+    // ── 辛弃疾 (yeque)：短快冷冽刀锋破空 + 沉重劈砍确认（压低刺耳高频金属叮响） ──
     patch('atk_yeque_swing', (p) => {
-      p.noise({ k: 'white', flt: 'bandpass', fc: 3200, fc1: 5800, fct: 0.048, q: 1.9, a: 0.002, d: 0.062, g: 0.44 });
-      p.noise({ k: 'pink', flt: 'bandpass', fc: 1500, fc1: 2900, fct: 0.048, q: 1.3, a: 0.002, d: 0.056, g: 0.28 });
-      p.ring(3400, [1, 1.37], { t: 0.006, a: 0.001, d: 0.038, g: 0.07 });
+      p.noise({ k: 'white', flt: 'bandpass', fc: 2400, fc1: 4200, fct: 0.048, q: 1.7, a: 0.002, d: 0.062, g: 0.36 });
+      p.noise({ k: 'pink', flt: 'bandpass', fc: 1100, fc1: 2200, fct: 0.048, q: 1.3, a: 0.002, d: 0.056, g: 0.28 });
     }, { len: 0.11, rev: 0.03 });
     patch('atk_yeque_hit', (p) => {
-      p.osc({ f: 150, f1: 64, ft: 0.032, a: 0.001, d: 0.068, g: 0.36 });
-      p.ring(p.rr(1720, 1940), [1, 1.46], { a: 0.001, d: 0.065, g: 0.18 });
-      p.noise({ k: 'white', flt: 'bandpass', fc: 3400, q: 1.1, a: 0.001, d: 0.024, g: 0.3 });
+      p.osc({ f: 150, f1: 64, ft: 0.032, a: 0.001, d: 0.068, g: 0.38 });
+      p.ring(860, [1, 1.46], { a: 0.001, d: 0.06, g: 0.16 });
+      p.noise({ k: 'pink', flt: 'bandpass', fc: 2400, q: 1.1, a: 0.001, d: 0.024, g: 0.28 });
     }, { len: 0.13, rev: 0.04 });
     patch('cast_yeque_s1', (p) => {
-      p.noise({ k: 'white', flt: 'bandpass', fc: 1800, fc1: 6400, q: 1.4, a: 0.004, d: 0.16, g: 0.45 });
-      p.ring(1760, [1, 1.5], { a: 0.001, d: 0.22, g: 0.22 });
+      p.noise({ k: 'pink', flt: 'bandpass', fc: 1200, fc1: 3800, q: 1.4, a: 0.004, d: 0.16, g: 0.4 });
+      p.ring(880, [1, 1.5], { a: 0.001, d: 0.18, g: 0.18 });
       playWarDrum(p, 0, 0.58, 1.25);
     });
     patch('cast_yeque_s2', (p) => {
       for (let i = 0; i < 3; i++) {
-        p.ring(2400 + i * 260, [1, 1.42], { t: i * 0.032, a: 0.001, d: 0.11, g: 0.14 });
-        p.noise({ flt: 'highpass', fc: 4200, t: i * 0.032, a: 0.001, d: 0.045, g: 0.2 });
+        p.noise({ k: 'pink', flt: 'bandpass', fc: 1800 + i * 320, q: 1.4, t: i * 0.032, a: 0.001, d: 0.048, g: 0.22 });
+        p.ring(760 + i * 90, [1, 1.42], { t: i * 0.032, a: 0.001, d: 0.085, g: 0.11 });
       }
     });
     patch('yeque_s2_fly', (p) => {
-      p.noise({ k: 'white', flt: 'bandpass', fc: 3200, fc1: 6400, q: 2.0, a: 0.002, d: 0.09, g: 0.2 });
-      p.ring(2600, [1, 1.44], { a: 0.001, d: 0.08, g: 0.1 });
+      p.noise({ k: 'pink', flt: 'bandpass', fc: 1800, fc1: 3600, q: 1.8, a: 0.002, d: 0.09, g: 0.2 });
     });
     patch('yeque_s2_hit', (p) => {
-      p.ring(2100, [1, 1.46], { a: 0.001, d: 0.15, g: 0.22 });
-      p.noise({ flt: 'highpass', fc: 3600, a: 0.001, d: 0.035, g: 0.28 });
+      p.ring(840, [1, 1.46], { a: 0.001, d: 0.12, g: 0.16 });
+      p.noise({ k: 'pink', flt: 'bandpass', fc: 2200, q: 1.2, a: 0.001, d: 0.035, g: 0.24 });
     });
     patch('cast_yeque_ult', (p) => {
       playWarDrum(p, 0, 0.85, 0.88);
-      p.noise({ k: 'pink', flt: 'bandpass', fc: 1200, fc1: 3800, q: 1.5, a: 0.01, d: 0.24, g: 0.4 });
-      playPipa(p, midi(62), 0.02, 0.22, 0.85, true);
+      p.noise({ k: 'pink', flt: 'bandpass', fc: 1000, fc1: 3000, q: 1.5, a: 0.01, d: 0.24, g: 0.38 });
+      playLowGuqin(p, 0.02, 146.8, 0.22, 0.24);
     });
     patch('fx_yeque_s1_dash', (p) => {
-      p.noise({ k: 'white', flt: 'bandpass', fc: 2000, fc1: 5600, q: 1.5, a: 0.003, d: 0.14, g: 0.36 });
+      p.noise({ k: 'pink', flt: 'bandpass', fc: 1400, fc1: 3600, q: 1.5, a: 0.003, d: 0.14, g: 0.34 });
       playWarDrum(p, 0, 0.45, 1.32);
     });
     patch('fx_yeque_s2_cast', (p) => {
-      p.ring(2480, [1, 1.45], { a: 0.001, d: 0.12, g: 0.16 });
+      p.noise({ k: 'pink', flt: 'bandpass', fc: 1600, q: 1.4, a: 0.001, d: 0.07, g: 0.18 });
     });
     patch('fx_yeque_ult_vanish', (p) => {
-      p.noise({ k: 'pink', flt: 'bandpass', fc: 2800, fc1: 520, q: 1.4, a: 0.005, d: 0.24, g: 0.32 });
-      playGuqin(p, midi(74), 0, 0.28, 0.65, midi(81));
+      p.noise({ k: 'pink', flt: 'bandpass', fc: 2200, fc1: 480, q: 1.4, a: 0.005, d: 0.24, g: 0.32 });
+      playLowGuqin(p, 0, 164.8, 0.28, 0.2);
     });
     patch('fx_yeque_ult_strike', (p) => {
       playWarDrum(p, 0, 0.95, 0.78);
-      playGongCrash(p, 0, 0.55, 0.65);
-      p.ring(1920, [1, 1.48, 2.3], { a: 0.001, d: 0.32, g: 0.28 });
+      playGongCrash(p, 0, 0.62, 0.72);
+      p.ring(780, [1, 1.48], { a: 0.001, d: 0.22, g: 0.18 });
     });
     patch('yeque_refresh', (p) => {
-      playBianzhong(p, midi(81), 0, 0.28, 0.62);
-      p.ring(2620, [1, 1.5], { t: 0.03, a: 0.001, d: 0.22, g: 0.18 });
+      playWarDrum(p, 0, 0.56, 1.08);
+      playDeepBronze(p, 0.01, 196, 0.3, 0.2);
     });
 
-    // ── 通用召唤师技能与地面阵法预警 ──
+    // ── 通用召唤师技能与地面阵法预警（去叮当钟声） ──
     patch('cast_recall', (p) => {
-      playBianzhong(p, midi(69), 0, 0.48, 0.58);
-      playGuzheng(p, midi(74), 0.04, 0.45, 0.62);
+      playSilkWhoosh(p, 0, 380, 980, 0.38, 0.26);
+      playDeepBronze(p, 0.02, 146.8, 0.5, 0.22);
     });
     patch('cast_heal', (p) => {
-      playPentatonicPhrase(p, [69, 74, 81], 0.055, 0.42, 0.68, 'guzheng');
-      playXiao(p, midi(81), 0.06, 0.45, 0.48);
+      p.noise({ k: 'pink', flt: 'bandpass', fc: 380, fc1: 780, fct: 0.34, q: 0.85, a: 0.04, d: 0.32, g: 0.26 });
+      playLowGuqin(p, 0.01, 196, 0.38, 0.2);
     });
     patch('cast_flash', (p) => {
-      p.noise({ k: 'pink', flt: 'bandpass', fc: 1200, fc1: 4800, q: 1.3, a: 0.002, d: 0.15, g: 0.38 });
-      playPipa(p, midi(86), 0, 0.18, 0.72);
+      playSilkWhoosh(p, 0, 880, 3200, 0.15, 0.38);
+      playTanggu(p, 0, 0.42, 1.18);
     });
     patch('area_telegraph', (p) => {
-      playGuqin(p, midi(74), 0, 0.25, 0.42);
+      playLowGuqin(p, 0, 164.8, 0.24, 0.18);
     });
     patch('area_telegraph_enemy', (p) => {
-      playWoodblock(p, 0, 0.65, false);
-      p.ring(980, [1, 1.48], { t: 0.02, a: 0.002, d: 0.18, g: 0.16 });
+      playWoodblock(p, 0, 0.62, false);
+      p.ring(680, [1, 1.48], { t: 0.02, a: 0.002, d: 0.16, g: 0.14 });
     });
 
     // ── 通用命中火花 & 弹道落空 ──
     patch('fx_hit_physical', (p) => {
       p.osc({ f: 175, f1: 70, ft: 0.045, a: 0.001, d: 0.08, g: 0.28 });
-      p.noise({ k: 'pink', flt: 'bandpass', fc: 1900, q: 1.3, a: 0.001, d: 0.04, g: 0.26 });
+      p.noise({ k: 'pink', flt: 'bandpass', fc: 1450, q: 1.3, a: 0.001, d: 0.04, g: 0.26 });
     });
     patch('fx_hit_magic', (p) => {
-      playBianzhong(p, midi(79) * p.rr(0.98, 1.02), 0, 0.12, 0.39);
-      p.osc({ f: 235, f1: 130, ft: 0.045, a: 0.002, d: 0.07, g: 0.16 });
+      p.osc({ w: 'triangle', f: 225, f1: 112, ft: 0.055, a: 0.002, d: 0.085, g: 0.24 });
+      p.noise({ k: 'pink', flt: 'bandpass', fc: 980, q: 1.2, a: 0.002, d: 0.05, g: 0.18 });
     });
     patch('fx_hit_crit', (p) => {
       playWarDrum(p, 0, 0.72, 1.15);
-      p.ring(1260, [1, 1.48, 2.2], { a: 0.002, d: 0.16, g: 0.19 });
-      p.noise({ k: 'pink', flt: 'bandpass', fc: 2500, q: 1, a: 0.002, d: 0.04, g: 0.22 });
+      p.ring(740, [1, 1.48], { a: 0.002, d: 0.14, g: 0.16 });
+      p.noise({ k: 'pink', flt: 'bandpass', fc: 1900, q: 1, a: 0.002, d: 0.04, g: 0.22 });
     });
     patch('fx_hit_tower', (p) => {
       playWarDrum(p, 0, 0.55, 0.92);
@@ -1318,7 +1209,7 @@ export function attachTangSongSfx(
       p.noise({ k: 'pink', flt: 'lowpass', fc: 900, fc1: 300, a: 0.004, d: 0.09, g: 0.16 });
     });
 
-    // ── 小兵与野怪攻防、龙息与刷新 ──
+    // ── 小兵与野怪攻防、执政官灵能弹道、九喇嘛/文太吼击与刷新 ──
     patch('minion_swing', (p) => {
       p.noise({ k: 'pink', flt: 'bandpass', fc: 900, fc1: 1800, q: 1.4, a: 0.008, d: 0.075, g: 0.2 });
     });
@@ -1327,7 +1218,8 @@ export function attachTangSongSfx(
       p.osc({ f: 150, f1: 78, ft: 0.03, a: 0.001, d: 0.055, g: 0.2 });
     });
     patch('minion_ranged_launch', (p) => {
-      playPipa(p, midi(79), 0, 0.09, 0.42);
+      playSilkWhoosh(p, 0, 700, 1400, 0.07, 0.18);
+      playLowGuqin(p, 0, 220, 0.09, 0.16);
     });
     patch('minion_ranged_hit', (p) => {
       p.noise({ k: 'pink', flt: 'bandpass', fc: p.rr(900, 1300), q: 1.2, a: 0.002, d: 0.048, g: 0.22 });
@@ -1352,19 +1244,21 @@ export function attachTangSongSfx(
       p.noise({ k: 'pink', flt: 'bandpass', fc: 1100, q: 1.1, a: 0.001, d: 0.055, g: 0.28 });
     });
     patch('monster_spit_launch', (p) => {
-      p.noise({ k: 'pink', flt: 'bandpass', fc: 2200, fc1: 3800, q: 2.2, a: 0.006, d: 0.11, g: 0.22 });
-      playGuzheng(p, midi(86), 0, 0.12, 0.36);
+      // 执政官（白球）幽能脉冲发射：中低频电荷轰鸣，无高音哨声
+      p.osc({ w: 'triangle', f: 240, f1: 120, ft: 0.1, a: 0.004, d: 0.12, g: 0.26 });
+      p.noise({ k: 'pink', flt: 'bandpass', fc: 620, fc1: 1380, q: 1.6, a: 0.004, d: 0.11, g: 0.24 });
     });
     patch('monster_spit_hit', (p) => {
-      p.ring(1820, [1, 1.48], { a: 0.002, d: 0.16, g: 0.14 });
+      p.osc({ f: 185, f1: 86, ft: 0.06, a: 0.001, d: 0.09, g: 0.26 });
+      p.noise({ k: 'pink', flt: 'bandpass', fc: 920, fc1: 420, q: 1.4, a: 0.002, d: 0.08, g: 0.2 });
     });
     patch('epic_hit', (p) => {
       playWarDrum(p, 0, 0.92, 0.68);
       playGongCrash(p, 0.01, 0.42, 0.55);
     });
     patch('monster_spawn', (p) => {
-      playBianzhong(p, midi(62), 0, 0.45, 0.55);
-      playGuqin(p, midi(69), 0.05, 0.42, 0.55);
+      playWarDrum(p, 0, 0.52, 0.85);
+      playDeepBronze(p, 0.02, 146.8, 0.45, 0.22);
     });
     patch('fx_drake_breath_warn', (p) => {
       playTangHorn(p, midi(45), 0, 0.55, 0.68);
@@ -1376,21 +1270,23 @@ export function attachTangSongSfx(
       playTangHorn(p, midi(50), 0.02, 0.55, 0.72);
     });
     patch('fx_monster_slain', (p) => {
-      playGongCrash(p, 0, 0.48, 0.7);
-      playBianzhong(p, midi(74), 0.04, 0.4, 0.65);
+      playGongCrash(p, 0, 0.52, 0.72);
+      playDeepBronze(p, 0.04, 146.8, 0.45, 0.24);
     });
     patch('fx_buff_gain', (p) => {
-      playPentatonicPhrase(p, [69, 74, 81, 86], 0.05, 0.42, 0.72, 'guzheng');
+      playWarDrum(p, 0, 0.58, 0.96);
+      playDeepBronze(p, 0.02, 196, 0.52, 0.26);
+      playSilkWhoosh(p, 0.02, 420, 1280, 0.26, 0.22);
     });
 
-    // ── 防御塔、铜钱、升级、状态反馈、阵亡与复活 ──
+    // ── 防御塔、铜钱、升级、状态反馈、阵亡与复活（彻底清除 >1200 Hz 叮当铃响） ──
     patch('tower_charge', (p) => {
-      playBianzhong(p, midi(79), 0, 0.24, 0.45);
-      p.osc({ w: 'glass', f: 680, f1: 980, ft: 0.18, a: 0.04, d: 0.18, g: 0.12 });
+      p.osc({ w: 'triangle', f: 165, f1: 245, ft: 0.18, a: 0.04, d: 0.18, g: 0.18 });
+      playSilkWhoosh(p, 0.02, 340, 880, 0.18, 0.14);
     });
     patch('tower_launch', (p) => {
-      playBianzhong(p, midi(74), 0, 0.26, 0.6);
-      p.noise({ k: 'pink', flt: 'bandpass', fc: 1400, fc1: 3600, q: 1.4, a: 0.01, d: 0.16, g: 0.26 });
+      playWarDrum(p, 0, 0.48, 1.05);
+      p.noise({ k: 'pink', flt: 'bandpass', fc: 860, fc1: 1950, q: 1.3, a: 0.01, d: 0.16, g: 0.24 });
     });
     patch('tower_hit', (p) => {
       playWarDrum(p, 0, 0.72, 0.85);
@@ -1407,7 +1303,7 @@ export function attachTangSongSfx(
     patch('fx_core_destroyed', (p) => {
       playGongCrash(p, 0, 1.0, 2.5);
       playWarDrum(p, 0, 1.0, 0.62);
-      playBianzhong(p, midi(62), 0.08, 1.8, 0.9);
+      playDeepBronze(p, 0.08, 110, 1.6, 0.34);
     });
     patch('epic_roar', (p) => {
       playWarDrum(p, 0, 0.85, 0.68);
@@ -1419,54 +1315,62 @@ export function attachTangSongSfx(
       playWarDrum(p, 0.05, 0.9, 0.72);
     });
     patch('coin', (p) => {
-      p.ring(2560, [1, 1.48], { a: 0.001, d: 0.14, g: 0.18 });
-      p.ring(3120, [1, 1.5], { t: 0.04, a: 0.001, d: 0.16, g: 0.16 });
+      playWoodTap(p, 0, 380, 0.16);
+      playWoodTap(p, 0.036, 520, 0.13);
     });
     patch('coin_big', (p) => {
-      [74, 81, 86].forEach((m, idx) => p.ring(midi(m) * 4, [1, 1.48], { t: idx * 0.045, a: 0.001, d: 0.2, g: 0.18 }));
+      playWoodTap(p, 0, 340, 0.2);
+      playWoodTap(p, 0.04, 460, 0.18);
+      playDeepBronze(p, 0.06, 196, 0.28, 0.16);
     });
     patch('fx_gold_gain', (p) => {
-      p.ring(2720, [1, 1.48], { a: 0.001, d: 0.14, g: 0.14 });
+      playWoodTap(p, 0, 360, 0.14);
     });
     patch('buy', (p) => {
-      p.ring(2200, [1, 1.5], { a: 0.001, d: 0.16, g: 0.18 });
-      playBianzhong(p, midi(81), 0.04, 0.28, 0.65);
+      playWoodTap(p, 0, 320, 0.24);
+      playWoodTap(p, 0.05, 440, 0.2);
+      playDeepBronze(p, 0.03, 196, 0.3, 0.18);
     });
     patch('fx_heal', (p) => {
-      playGuzheng(p, midi(74), 0, 0.28, 0.52);
-      playGuzheng(p, midi(81), 0.05, 0.32, 0.52);
+      p.noise({ k: 'pink', flt: 'bandpass', fc: 360, fc1: 740, fct: 0.28, q: 0.8, a: 0.035, d: 0.26, g: 0.2 });
+      playLowGuqin(p, 0.01, 196, 0.3, 0.16);
     });
     patch('fx_shield_break', (p) => {
-      p.ring(1480, [1, 1.62], { a: 0.001, d: 0.18, g: 0.22 });
-      p.noise({ k: 'white', flt: 'bandpass', fc: 3400, fc1: 1200, q: 1.4, a: 0.002, d: 0.11, g: 0.24 });
+      p.ring(860, [1, 1.56], { a: 0.001, d: 0.16, g: 0.2 });
+      p.noise({ k: 'pink', flt: 'bandpass', fc: 1900, fc1: 680, q: 1.3, a: 0.002, d: 0.12, g: 0.24 });
     });
     patch('fx_level_up', (p) => {
-      playPentatonicPhrase(p, [69, 74, 81], 0.05, 0.38, 0.48, 'bianzhong');
+      playWarDrum(p, 0, 0.56, 0.96);
+      playDeepBronze(p, 0.02, 196, 0.45, 0.22);
     });
     patch('levelup_player', (p) => {
-      playPentatonicPhrase(p, [62, 64, 67, 69, 74], 0.055, 0.55, 0.65, 'bianzhong');
+      playWarDrum(p, 0, 0.72, 0.94);
+      playDeepBronze(p, 0.03, 146.8, 0.6, 0.28);
+      playTangHorn(p, midi(57), 0.05, 0.4, 0.45);
     });
     patch('fx_respawn', (p) => {
-      playBianzhong(p, midi(74), 0, 0.45, 0.48);
+      playDeepBronze(p, 0, 146.8, 0.45, 0.24);
     });
     patch('respawn_player', (p) => {
-      playPentatonicPhrase(p, [62, 69, 74, 81], 0.055, 0.65, 0.72, 'guzheng');
-      playBianzhong(p, midi(74), 0.1, 0.6, 0.75);
+      playWarDrum(p, 0, 0.65, 0.9);
+      playDeepBronze(p, 0.02, 146.8, 0.65, 0.28);
+      playSilkWhoosh(p, 0.04, 380, 1250, 0.32, 0.22);
     });
     patch('fx_recall_start', (p) => {
-      playGuqin(p, midi(69), 0, 0.42, 0.55);
-      playBianzhong(p, midi(81), 0.06, 0.42, 0.45);
+      playLowGuqin(p, 0, 164.8, 0.42, 0.22);
+      playSilkWhoosh(p, 0.02, 420, 880, 0.35, 0.18);
     });
     patch('recall_channel', (p) => {
-      playXiao(p, midi(74), 0, 0.42, 0.45);
-      playGuqin(p, midi(81), 0.04, 0.38, 0.42);
+      playXiao(p, midi(62), 0, 0.42, 0.42);
+      playLowGuqin(p, 0.04, 146.8, 0.36, 0.16);
     });
     patch('fx_recall_done', (p) => {
-      playPentatonicPhrase(p, [74, 81, 86], 0.04, 0.48, 0.72, 'bianzhong');
+      playWarDrum(p, 0, 0.55, 0.95);
+      playDeepBronze(p, 0.02, 196, 0.5, 0.24);
     });
     patch('fx_flash', (p) => {
-      p.noise({ k: 'pink', flt: 'bandpass', fc: 1400, fc1: 4400, q: 1.2, a: 0.002, d: 0.14, g: 0.3 });
-      playGuzheng(p, midi(86), 0, 0.18, 0.55);
+      playSilkWhoosh(p, 0, 900, 2900, 0.14, 0.32);
+      playTanggu(p, 0, 0.4, 1.15);
     });
     patch('player_hurt', (p) => {
       playWarDrum(p, 0, 0.55, 1.05);
@@ -1477,8 +1381,8 @@ export function attachTangSongSfx(
       playGongCrash(p, 0, 0.35, 0.45);
     });
     patch('skill_hit', (p) => {
-      p.ring(1860, [1, 1.48], { a: 0.001, d: 0.11, g: 0.18 });
-      playWoodblock(p, 0, 0.45, true);
+      p.osc({ f: 165, f1: 72, ft: 0.04, a: 0.001, d: 0.075, g: 0.26 });
+      p.noise({ k: 'pink', flt: 'bandpass', fc: 1200, q: 1.2, a: 0.001, d: 0.04, g: 0.2 });
     });
     patch('heartbeat', (p) => {
       playWarDrum(p, 0, 0.52, 0.54);
@@ -1501,37 +1405,37 @@ export function attachTangSongSfx(
     });
     patch('death_hero_ally', (p) => {
       playGongCrash(p, 0, 0.42, 0.95);
-      playXiao(p, midi(69), 0.04, 0.55, 0.62, midi(72));
+      playXiao(p, midi(62), 0.04, 0.55, 0.55, midi(64));
     });
     patch('death_hero_enemy', (p) => {
       playGongCrash(p, 0, 0.52, 0.9);
-      playBianzhong(p, midi(74), 0.04, 0.45, 0.68);
+      playDeepBronze(p, 0.04, 146.8, 0.5, 0.26);
     });
     patch('death_player', (p) => {
       playGongCrash(p, 0, 0.78, 1.8);
-      playXiao(p, midi(62), 0.08, 0.95, 0.75, midi(64));
-      playErhu(p, midi(69), 0.14, 0.9, 0.62, midi(72));
+      playXiao(p, midi(62), 0.08, 0.95, 0.72, midi(64));
+      playErhu(p, midi(62), 0.14, 0.9, 0.56, midi(64));
     });
     patch('kill_ally', (p) => {
-      playBianzhong(p, midi(74), 0, 0.45, 0.68);
-      playGuzheng(p, midi(81), 0.04, 0.35, 0.62);
+      playWarDrum(p, 0, 0.55, 0.88);
+      playDeepBronze(p, 0.03, 164.8, 0.48, 0.24);
     });
     patch('kill_enemy', (p) => {
       playWarDrum(p, 0, 0.62, 0.86);
-      playErhu(p, midi(64), 0.03, 0.42, 0.52, midi(67));
+      playErhu(p, midi(62), 0.03, 0.42, 0.48, midi(64));
     });
     patch('kill_player', (p) => {
-      playGongCrash(p, 0, 0.65, 0.9);
-      playPentatonicPhrase(p, [74, 79, 86], 0.06, 0.5, 0.72, 'bianzhong');
+      playGongCrash(p, 0, 0.68, 0.9);
+      playWarDrum(p, 0.01, 0.74, 0.92);
+      playDeepBronze(p, 0.04, 146.8, 0.55, 0.26);
     });
 
-    // ── 战局礼乐播报全系 (zS)：克制单鼓托底 × 编钟，阉割廉价合成号角与军鼓 ──
+    // ── 战局礼乐播报全系 (zS)：沉稳大鼓 × 青铜沉钟 × 礼乐铜角，绝无叮当点音 ──
     patch('ann_match_start', (p) => {
       playWarDrum(p, 0.12, 0.42, 0.82);
       playGongCrash(p, 0.14, 0.24, 1.2);
     });
     patch('ann_minions_spawn', (p) => {
-      // 去掉廉价合成小号/军鼓，以一记沉稳深建鼓托底搭配「全军出击！」真人级配音
       playWarDrum(p, 0, 0.38, 0.85);
     });
     patch('ann_super_minions', (p) => {
@@ -1544,107 +1448,103 @@ export function attachTangSongSfx(
     });
     patch('ann_epic_slain', (p) => {
       playGongCrash(p, 0, 0.85, 1.4);
-      playPentatonicPhrase(p, [62, 69, 74, 81], 0.06, 0.65, 0.8, 'bianzhong');
+      playWarDrum(p, 0.03, 0.82, 0.78);
+      playDeepBronze(p, 0.08, 146.8, 0.8, 0.32);
     });
     patch('ann_tower_destroyed', (p) => {
       playGongCrash(p, 0, 0.82, 1.35);
       playWarDrum(p, 0.04, 0.85, 0.72);
-      playPentatonicPhrase(p, [74, 69, 62], 0.07, 0.48, 0.68, 'bianzhong');
+      playDeepBronze(p, 0.06, 123.5, 0.7, 0.28);
     });
     patch('ann_first_blood', (p) => {
       playGongCrash(p, 0, 0.72, 1.1);
       playWarDrum(p, 0.02, 0.85, 0.95);
-      playPentatonicPhrase(p, [74, 81, 86], 0.055, 0.5, 0.78, 'bianzhong');
+      playTangHorn(p, midi(50), 0.05, 0.45, 0.62);
     });
     patch('ann_double_kill', (p) => {
       playWarDrum(p, 0, 0.75, 1.0);
-      playPentatonicPhrase(p, [74, 81], 0.07, 0.45, 0.78, 'bianzhong');
+      playWarDrum(p, 0.11, 0.68, 1.08);
+      playDeepBronze(p, 0.05, 164.8, 0.55, 0.26);
     });
     patch('ann_triple_kill', (p) => {
       playWarDrum(p, 0, 0.82, 1.02);
-      playPentatonicPhrase(p, [74, 79, 86], 0.065, 0.55, 0.82, 'bianzhong');
+      playGongCrash(p, 0.04, 0.56, 0.95);
+      playTangHorn(p, midi(57), 0.06, 0.46, 0.64);
     });
     patch('ann_quadra_kill', (p) => {
-      playGongCrash(p, 0, 0.65, 1.2);
-      playPentatonicPhrase(p, [69, 74, 81, 86], 0.06, 0.65, 0.85, 'bianzhong');
+      playGongCrash(p, 0, 0.68, 1.2);
+      playWarDrum(p, 0.03, 0.86, 0.92);
+      playTangHorn(p, midi(50), 0.05, 0.55, 0.72);
     });
     patch('ann_penta_kill', (p) => {
       playGongCrash(p, 0, 0.95, 2.0);
       playWarDrum(p, 0.04, 0.92, 0.78);
-      playPentatonicPhrase(p, [62, 69, 74, 81, 86, 93], 0.065, 0.9, 0.9, 'bianzhong');
-      playTangHorn(p, midi(74), 0.14, 0.75, 0.75);
+      playDeepBronze(p, 0.08, 146.8, 1.1, 0.35);
+      playTangHorn(p, midi(50), 0.14, 0.75, 0.75);
     });
     patch('ann_killing_spree', (p) => {
       playWarDrum(p, 0, 0.72, 1.05);
-      playPentatonicPhrase(p, [74, 76, 81], 0.06, 0.45, 0.72, 'guzheng');
+      playDeepBronze(p, 0.03, 185, 0.5, 0.24);
     });
     patch('ann_unstoppable', (p) => {
-      playGongCrash(p, 0, 0.55, 1.0);
-      playPentatonicPhrase(p, [74, 79, 81, 86], 0.055, 0.55, 0.78, 'bianzhong');
+      playGongCrash(p, 0, 0.58, 1.0);
+      playWarDrum(p, 0.04, 0.78, 0.95);
     });
     patch('ann_legendary', (p) => {
       playGongCrash(p, 0, 0.88, 1.8);
       playWarDrum(p, 0.05, 0.88, 0.82);
-      playPentatonicPhrase(p, [62, 69, 74, 79, 86], 0.065, 0.8, 0.88, 'bianzhong');
+      playTangHorn(p, midi(57), 0.08, 0.65, 0.72);
     });
     patch('ann_shutdown', (p) => {
-      playGongCrash(p, 0, 0.62, 0.95);
-      playPentatonicPhrase(p, [86, 81, 74], 0.055, 0.45, 0.76, 'guzheng');
+      playGongCrash(p, 0, 0.64, 0.95);
+      playDeepBronze(p, 0.04, 123.5, 0.6, 0.28);
     });
     patch('ann_ace', (p) => {
       playGongCrash(p, 0, 0.92, 1.9);
       playWarDrum(p, 0.06, 0.9, 0.74);
-      playPentatonicPhrase(p, [62, 69, 74, 81, 86], 0.07, 0.85, 0.86, 'bianzhong');
+      playTangHorn(p, midi(50), 0.1, 0.62, 0.68);
     });
     patch('ann_victory', (p) => {
       playGongCrash(p, 0, 0.9, 2.2);
-      playPentatonicPhrase(p, [74, 76, 78, 81, 86], 0.08, 1.1, 0.78, 'bianzhong');
+      playWarDrum(p, 0.06, 0.85, 0.85);
+      playTangHorn(p, midi(50), 0.12, 0.9, 0.72);
     });
     patch('ann_defeat', (p) => {
       playGongCrash(p, 0, 0.78, 2.4);
-      playXiao(p, midi(69), 0.12, 1.1, 0.72, midi(72));
+      playXiao(p, midi(62), 0.12, 1.1, 0.68, midi(64));
     });
   }
 
   if (r1?.ui_confirm) {
-    // ── 朱印落款与「唐宋动机」：由 playTangSongCue 触发，不走内核事件 ──
+    // ── 朱印落款与「唐宋动机」：暖木与低铜（彻底去除高频石磬点音） ──
     const cue = (key: string, meta: Partial<SfxEntryLike>, fn: (p: SynthPatchLike) => void) => {
       if (!r1[key]) r1[key] = { ...r1.ui_confirm };
       patch(key, fn, { poly: 1, prio: 3, jitter: 0, ...meta });
     };
-    // 朱印 = 木（印身）+ 革（案面低频）+ 磬的泛音；重而空旷
     cue(CUE_KEYS.seal, { len: 1.9, gap: 0.3, rev: 0.44 }, (p) => {
       playSealWood(p, 0, 1);
       playSealThump(p, 0.004, 1);
-      playQing(p, midi(86), 0.012, 1.5, 0.92);
+      playDeepBronze(p, 0.015, 146.8, 1.1, 0.32);
     });
-    // 墨印：同一个动作，更干更暗，磬音压低、不亮
     cue(CUE_KEYS['seal-ink'], { len: 1.3, gap: 0.3, rev: 0.24 }, (p) => {
       playSealWood(p, 0, 0.9, 0.76);
       playSealThump(p, 0.004, 0.95, 0.86);
-      playQing(p, midi(74), 0.014, 0.8, 0.5);
+      playDeepBronze(p, 0.015, 123.5, 0.75, 0.24);
     });
-    // 击杀小印：轻轻一点，不抢战斗的声音
     cue(CUE_KEYS['seal-small'], { len: 0.7, gap: 0.2, rev: 0.2 }, (p) => {
-      playSealWood(p, 0, 0.62, 1.42);
-      playSealThump(p, 0.003, 0.4, 1.4);
-      playQing(p, midi(93), 0.01, 0.5, 0.42);
+      playSealWood(p, 0, 0.62, 1.12);
+      playSealThump(p, 0.003, 0.45, 1.15);
     });
-    // 起（开卷 / 入场）：徵–羽–宫–商–角 上行刮奏，落在高八度宫音（D 宫）
-    cue(CUE_KEYS['motif-qi'], { len: 2.4, gap: 1, rev: 0.5 }, (p) => {
-      [69, 71, 74, 76, 78].forEach((m, i) => playGuzheng(p, midi(m), i * 0.075, 0.5, 0.52 + i * 0.06));
-      playGuzheng(p, midi(86), 0.41, 1.3, 0.86);
-      playBianzhong(p, midi(86), 0.41, 1.5, 0.6);
-      playGuqin(p, midi(62), 0.41, 1.4, 0.4);
+    cue(CUE_KEYS['motif-qi'], { len: 2.4, gap: 1, rev: 0.4 }, (p) => {
+      playSilkWhoosh(p, 0, 320, 1200, 0.42, 0.26);
+      playWarDrum(p, 0.08, 0.56, 0.92);
+      playDeepBronze(p, 0.14, 146.8, 1.0, 0.26);
+      playLowGuqin(p, 0.16, 146.8, 0.9, 0.22);
     });
-    // 收（落印 / 结算）：商→宫 下行二度，垫一个低八度宫音
-    cue(CUE_KEYS['motif-shou'], { len: 2.8, gap: 1, rev: 0.5 }, (p) => {
-      playGuzheng(p, midi(76), 0.26, 0.5, 0.72);
-      playBianzhong(p, midi(76), 0.26, 0.6, 0.5);
-      playGuzheng(p, midi(74), 0.6, 1.6, 0.8);
-      playBianzhong(p, midi(74), 0.6, 1.7, 0.6);
-      playGuqin(p, midi(62), 0.6, 1.8, 0.7);
-      playBianzhong(p, midi(62), 0.6, 1.6, 0.46);
+    cue(CUE_KEYS['motif-shou'], { len: 2.8, gap: 1, rev: 0.42 }, (p) => {
+      playDeepBronze(p, 0.16, 164.8, 0.7, 0.22);
+      playDeepBronze(p, 0.46, 146.8, 1.35, 0.3);
+      playLowGuqin(p, 0.48, 146.8, 1.25, 0.24);
     });
     // 隐草（超柔弱「哈气 / 轻呼」质感）：零高频脆响、慢起柔落、低增益（经 gain: 0.24 走 sfxBus）
     cue(CUE_KEYS['stealth-in'], { bus: 'sfx', len: 0.36, gap: 0.34, rev: 0.06 }, (p) => {
@@ -1683,44 +1583,41 @@ export function attachTangSongSfx(
         g: 0.15,
       });
     });
-    // 硬控爆发（击飞 / 眩晕 / 击退 / 聚拢）：沉稳建鼓低频重砸 + 编钟清脆震音，加强打击确认感
+    // 硬控爆发（击飞 / 眩晕 / 击退 / 聚拢）：沉稳建鼓低频重砸 + 厚铜闷震
     cue('fx_cc_impact', { len: 0.55, gap: 0.16, poly: 2, prio: 2, rev: 0.14, range: 36, jitter: 0.06 }, (p) => {
       playWarDrum(p, 0, 0.72, 1.12);
-      playBianzhong(p, midi(79), 0.012, 0.24, 0.48);
-      p.noise({ k: 'pink', flt: 'bandpass', fc: 1750, q: 1.1, t: 0, a: 0.002, d: 0.07, g: 0.24 });
+      playDeepBronze(p, 0.012, 146.8, 0.3, 0.22);
+      p.noise({ k: 'pink', flt: 'bandpass', fc: 1450, q: 1.1, t: 0, a: 0.002, d: 0.07, g: 0.24 });
     });
-    // 刘娥·青石石化：低沉石印镇封 + 矿物结晶锁紧脆鸣
+    // 刘娥·青石石化：低沉石印镇封 + 石块凝合沉响
     cue('fx_petrify_hit', { len: 0.52, gap: 0.14, poly: 2, prio: 3, rev: 0.14, range: 40, jitter: 0.05 }, (p) => {
       p.osc({ f: 145, f1: 58, ft: 0.12, a: 0.002, d: 0.28, g: 0.62 });
       playSealThump(p, 0.005, 0.85, 0.78);
-      p.noise({ k: 'white', flt: 'bandpass', fc: 3200, fc1: 4600, fct: 0.14, q: 2.2, t: 0.012, a: 0.004, d: 0.14, g: 0.28 });
-      playQing(p, midi(62), 0.015, 0.24, 0.38);
+      p.noise({ k: 'pink', flt: 'bandpass', fc: 1600, fc1: 720, fct: 0.14, q: 1.8, t: 0.012, a: 0.004, d: 0.14, g: 0.24 });
+      playDeepBronze(p, 0.015, 146.8, 0.26, 0.22);
     });
     // 刘娥·石化崩解：三声错落碎岩爆裂 + 碎石洒落
     cue('fx_petrify_break', { len: 0.42, gap: 0.14, poly: 2, prio: 2, rev: 0.12, range: 40, jitter: 0.06 }, (p) => {
       [0, 0.032, 0.068].forEach((t, i) => {
-        p.noise({ k: 'white', flt: 'bandpass', fc: 2400 + i * 1300, q: 1.8, t, a: 0.001, d: 0.055, g: 0.34 - i * 0.06 });
+        p.noise({ k: 'white', flt: 'bandpass', fc: 2000 + i * 900, q: 1.8, t, a: 0.001, d: 0.055, g: 0.3 - i * 0.06 });
       });
       p.noise({ k: 'pink', flt: 'bandpass', fc: 1100, fc1: 380, fct: 0.2, q: 1.1, t: 0.01, a: 0.004, d: 0.22, g: 0.26 });
       p.osc({ f: 195, f1: 72, ft: 0.08, t: 0, a: 0.002, d: 0.12, g: 0.28 });
     });
-    // 苏轼·赤壁墨封：泼墨顿笔声 + 清脆收弦泛音定格
+    // 苏轼·赤壁墨封：泼墨顿笔声 + 低弦定格
     cue('fx_ink_seal', { len: 0.46, gap: 0.14, poly: 2, prio: 3, rev: 0.18, range: 40, jitter: 0.05 }, (p) => {
-      p.noise({ k: 'pink', flt: 'bandpass', fc: 1650, fc1: 440, fct: 0.18, q: 1.2, t: 0, a: 0.005, d: 0.18, g: 0.32 });
-      playGuqin(p, midi(74), 0.01, 0.24, 0.58);
-      playQing(p, midi(81), 0.02, 0.18, 0.32);
+      p.noise({ k: 'pink', flt: 'bandpass', fc: 1450, fc1: 420, fct: 0.18, q: 1.2, t: 0, a: 0.005, d: 0.18, g: 0.32 });
+      playLowGuqin(p, 0.01, 146.8, 0.26, 0.24);
     });
-    // 轻功腾空起势：衣袂御风上扬呼啸 + 高频气丝 + 极轻风铃点缀
+    // 轻功腾空起势：衣袂御风上扬呼啸（去风铃点缀）
     cue('fx_qinggong_soar', { len: 0.48, gap: 0.2, poly: 2, prio: 3, rev: 0.16, range: 42, jitter: 0.05 }, (p) => {
-      p.noise({ k: 'pink', flt: 'bandpass', fc: 420, fc1: 2200, fct: 0.24, q: 1.4, t: 0, a: 0.015, h: 0.08, d: 0.2, g: 0.28 });
-      p.noise({ k: 'white', flt: 'highpass', fc: 3400, t: 0.04, a: 0.02, d: 0.18, g: 0.15 });
-      playQing(p, midi(86), 0.03, 0.22, 0.22);
+      p.noise({ k: 'pink', flt: 'bandpass', fc: 420, fc1: 1850, fct: 0.24, q: 1.3, t: 0, a: 0.015, h: 0.08, d: 0.2, g: 0.28 });
+      p.osc({ w: 'sine', f: 120, f1: 195, ft: 0.14, t: 0, a: 0.02, d: 0.16, g: 0.14 });
     });
-    // 塔后甘露拾取：清脆碧玉两音石磬 + 清泉滴露轻响
+    // 塔后甘露拾取：温润碧泉涌流呼吸（去石磬双音）
     cue('fx_dew_pickup', { len: 0.44, gap: 0.15, poly: 2, prio: 3, rev: 0.18, range: 36, jitter: 0.04 }, (p) => {
-      playQing(p, midi(74), 0, 0.22, 0.42);
-      playQing(p, midi(81), 0.065, 0.3, 0.48);
-      p.noise({ k: 'pink', flt: 'bandpass', fc: 2400, fc1: 4200, fct: 0.09, q: 2.0, t: 0, a: 0.002, d: 0.09, g: 0.16 });
+      p.noise({ k: 'pink', flt: 'bandpass', fc: 420, fc1: 920, fct: 0.22, q: 0.9, t: 0, a: 0.02, d: 0.22, g: 0.24 });
+      playLowGuqin(p, 0.02, 196, 0.24, 0.18);
     });
   }
 

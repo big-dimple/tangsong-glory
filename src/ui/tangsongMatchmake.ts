@@ -9,6 +9,7 @@
 import { createMatchSession } from '../config/playerHandles';
 import { type HeroId } from '../config/heroes';
 import {
+  hasSeenPrologueInSession,
   playStoryPrologue,
   shouldAutoPlayStoryPrologue,
   stopActivePrologue,
@@ -30,7 +31,7 @@ export function openMatchmakeOverlay(opts: MatchmakeOptions): () => void {
   const seed = ((Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0) || 2026;
   createMatchSession(seed, (opts.heroId as HeroId) || 'sushi');
 
-  if (!shouldAutoPlayStoryPrologue()) {
+  if (hasSeenPrologueInSession() || !shouldAutoPlayStoryPrologue()) {
     opts.onComplete(seed, false);
     return () => {};
   }
@@ -44,6 +45,7 @@ export function openMatchmakeOverlay(opts: MatchmakeOptions): () => void {
   };
 
   void playStoryPrologue({
+    requireInteraction: false,
     onBeforeClose: () => completeOnce(),
   }).then(() => completeOnce());
 

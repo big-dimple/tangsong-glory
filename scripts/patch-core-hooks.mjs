@@ -719,6 +719,27 @@ const patches = [
     'vols={master:.8,sfx:.9,music:.5};',
     'vols={master:.8,sfx:.9,music:.6};',
   ],
+  // K32 野怪焕新与适度加强：九喇嘛(红buff)、蛤蟆文太(蓝buff)、Dark Archon 红球、Archon 白球
+  [
+    'rn={mossback:{name:"负碑灵龟",hp:2200,hpPerMin:150,ad:70,adPerMin:5,armor:60,mr:40,attackSpeed:.7,attackRange:2,moveSpeed:4.6,radius:.9,projectileSpeed:0,gold:54,xp:77,epic:!1},glimwing:{name:"提灯青鸟",hp:1250,hpPerMin:85,ad:55,adPerMin:4,armor:30,mr:30,attackSpeed:.9,attackRange:5,moveSpeed:4.8,radius:.6,projectileSpeed:16,gold:31,xp:45,epic:!1},frost_golem:{name:"蓝buff",alias:"九色玄鹿",reward:`打掉它，${yn.buffDuration} 秒内技能冷却更短、回蓝更快`,hp:4200,hpPerMin:280,ad:110,adPerMin:7,armor:90,mr:60,attackSpeed:.65,attackRange:2.4,moveSpeed:4.4,radius:1.3,projectileSpeed:0,gold:97,xp:138,epic:!1},ember_golem:{name:"红buff",alias:"赤炎狻猊",reward:`打掉它，${yn.buffDuration} 秒内普攻附带灼烧和减速`,hp:4200,hpPerMin:280,ad:110,adPerMin:7,armor:90,mr:60,attackSpeed:.65,attackRange:2.4,moveSpeed:4.4,radius:1.3,projectileSpeed:0,gold:97,xp:138,epic:!1},',
+    'rn={mossback:{name:"暗黑执政官",alias:"Dark Archon",hp:3600,hpPerMin:240,ad:96,adPerMin:7,armor:85,mr:75,attackSpeed:.78,attackRange:2.2,moveSpeed:4.6,radius:.95,projectileSpeed:0,gold:68,xp:95,epic:!1},glimwing:{name:"执政官",alias:"Archon",hp:2150,hpPerMin:145,ad:76,adPerMin:6,armor:55,mr:65,attackSpeed:.95,attackRange:5,moveSpeed:4.8,radius:.65,projectileSpeed:16,gold:42,xp:60,epic:!1},frost_golem:{name:"蓝buff",alias:"蛤蟆文太",reward:`打掉它，${yn.buffDuration} 秒内技能冷却更短、回蓝更快`,hp:6200,hpPerMin:400,ad:145,adPerMin:10,armor:115,mr:85,attackSpeed:.72,attackRange:2.5,moveSpeed:4.4,radius:1.35,projectileSpeed:0,gold:115,xp:160,epic:!1},ember_golem:{name:"红buff",alias:"九喇嘛",reward:`打掉它，${yn.buffDuration} 秒内普攻附带灼烧和减速`,hp:6200,hpPerMin:400,ad:148,adPerMin:10,armor:115,mr:85,attackSpeed:.74,attackRange:2.5,moveSpeed:4.4,radius:1.35,projectileSpeed:0,gold:115,xp:160,epic:!1},',
+  ],
+  [
+    'kF={mossback:{glow:0xd6a652,stone:0x9c8b6e},glimwing:{glow:0xe8b862,stone:0x9e8f76},frost_golem:{glow:0x6ba6cc,stone:0x8c9aa6},ember_golem:{glow:0xe86432,stone:0x523b2c},abyss_drake:{glow:0x4c8ab0,stone:0x223645},star_colossus:{glow:0xe2a846,stone:0x4a3d28}};',
+    'kF={mossback:{glow:0xe8323c,stone:0x3c1e24},glimwing:{glow:0x94ecff,stone:0x566c7e},frost_golem:{glow:0x4ca8d8,stone:0x3b4858},ember_golem:{glow:0xff5a1f,stone:0x4c1d10},abyss_drake:{glow:0x4c8ab0,stone:0x223645},star_colossus:{glow:0xe2a846,stone:0x4a3d28}};',
+  ],
+  [
+    'KD={glow:Lt(0xe89b38),hot:Lt(0xfff0b0),deep:Lt(0x8c4212)};',
+    'KD={glow:Lt(0x9ceeff),hot:Lt(0xf2fcff),deep:Lt(0x3a88c8)};',
+  ],
+  [
+    'case"glimwing":{n.after(.7,()=>{const f=n.particles.use(Mt.scale).tint(W.moth,W.magicDeep);for(let d=0;d<n.n(10);d++)f.spawn(e+l.signed()*.7,l.range(.2,.6),s+l.signed()*.7,l.signed()*.8,l.range(.6,1.6),l.signed()*.8,l.range(.8,1.2),.2,.08);jo(n,e,.5,s,6,1.4,W.moth,W.magicDeep,.9,.22)});break}',
+    'case"glimwing":{n.after(.7,()=>{const f=n.particles.use(Mt.glint).tint(Lt(0xf2fcff),Lt(0x88e6ff));for(let d=0;d<n.n(10);d++)f.spawn(e+l.signed()*.7,l.range(.2,.6),s+l.signed()*.7,l.signed()*.8,l.range(.6,1.6),l.signed()*.8,l.range(.8,1.2),.22,.08);jo(n,e,.5,s,6,1.4,Lt(0x9ceeff),Lt(0x286898),.9,.22)});break}',
+  ],
+  [
+    'case"glimwing":{const a=n.particles.use(Mt.glint).tint(W.amber,W.moth);for(let o=0;o<n.n(16);o++)a.orbit(t,3.5-o*.15,e,1.6-o*.06,.2,o*.7,3,-1.5,.9,.3,.08,o*.05);break}',
+    'case"glimwing":{const a=n.particles.use(Mt.glint).tint(Lt(0xf2fcff),Lt(0x88e6ff));for(let o=0;o<n.n(16);o++)a.orbit(t,3.5-o*.15,e,1.6-o*.06,.2,o*.7,3,-1.5,.9,.3,.08,o*.05);break}',
+  ],
 ];
 
 // Keep integration hooks reproducible when the optional read-only source exists.

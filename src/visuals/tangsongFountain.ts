@@ -344,6 +344,74 @@ function createQiHaloTexture(Z7: FountainApi['Z7']) {
   return tex;
 }
 
+function createHealingSmokePuffTexture(Z7: FountainApi['Z7']) {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const g = c.getContext('2d');
+  if (g) {
+    // 多团叠加柔边乳白碧玉蒸汽云团（普通混合模式下清晰显烟雾体积，在亮白大理石地表依然柔和可辨）
+    const lobes: [number, number, number, string, string][] = [
+      [128, 134, 86, 'rgba(232, 255, 245, 0.54)', 'rgba(116, 232, 186, 0.24)'],
+      [96, 120, 66, 'rgba(242, 255, 249, 0.44)', 'rgba(132, 238, 194, 0.20)'],
+      [162, 118, 64, 'rgba(236, 255, 246, 0.42)', 'rgba(124, 235, 190, 0.18)'],
+      [130, 92, 62, 'rgba(248, 255, 252, 0.46)', 'rgba(148, 242, 204, 0.16)'],
+      [114, 158, 54, 'rgba(218, 252, 238, 0.34)', 'rgba(98, 218, 172, 0.14)'],
+      [148, 154, 52, 'rgba(222, 253, 240, 0.32)', 'rgba(98, 218, 172, 0.14)'],
+    ];
+    for (const [lx, ly, lr, c0, c1] of lobes) {
+      const rg = g.createRadialGradient(lx, ly, 4, lx, ly, lr);
+      rg.addColorStop(0, c0);
+      rg.addColorStop(0.48, c1);
+      rg.addColorStop(1, 'rgba(128, 236, 192, 0)');
+      g.fillStyle = rg;
+      g.beginPath();
+      g.arc(lx, ly, lr, 0, TAU);
+      g.fill();
+    }
+  }
+  const tex = new Z7(c);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createGroundSmokeSwirlTexture(Z7: FountainApi['Z7']) {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const g = c.getContext('2d');
+  if (g) {
+    const cx = 128;
+    const cy = 128;
+    const base = g.createRadialGradient(cx, cy, 10, cx, cy, 122);
+    base.addColorStop(0, 'rgba(214, 255, 238, 0.34)');
+    base.addColorStop(0.54, 'rgba(130, 238, 192, 0.24)');
+    base.addColorStop(0.84, 'rgba(96, 224, 174, 0.18)');
+    base.addColorStop(1, 'rgba(96, 224, 174, 0)');
+    g.fillStyle = base;
+    g.fillRect(0, 0, 256, 256);
+
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * TAU;
+      const dist = 54 + (i % 3) * 18;
+      const lx = cx + Math.cos(a) * dist;
+      const ly = cy + Math.sin(a) * dist;
+      const pr = 34 + (i % 3) * 8;
+      const pg = g.createRadialGradient(lx, ly, 3, lx, ly, pr);
+      pg.addColorStop(0, 'rgba(242, 255, 248, 0.36)');
+      pg.addColorStop(0.55, 'rgba(138, 240, 198, 0.16)');
+      pg.addColorStop(1, 'rgba(138, 240, 198, 0)');
+      g.fillStyle = pg;
+      g.beginPath();
+      g.arc(lx, ly, pr, 0, TAU);
+      g.fill();
+    }
+  }
+  const tex = new Z7(c);
+  tex.needsUpdate = true;
+  return tex;
+}
+
 function createQiBeamTexture(Z7: FountainApi['Z7']) {
   const c = document.createElement('canvas');
   c.width = 128;
@@ -374,6 +442,8 @@ export function createFountainSanctuary(api: FountainApi) {
 
   const mistTex = createMistWallTexture(Z7);
   const groundTex = createGroundSanctuaryTexture(Z7);
+  const smokePuffTex = createHealingSmokePuffTexture(Z7);
+  const groundSmokeTex = createGroundSmokeSwirlTexture(Z7);
   const palmTex = createDualPalmTexture(Z7);
   const haloTex = createQiHaloTexture(Z7);
   const beamTex = createQiBeamTexture(Z7);
@@ -381,11 +451,31 @@ export function createFountainSanctuary(api: FountainApi) {
   const outerMistMats: { opacity: number; dispose(): void }[] = [];
   const innerMistMats: { opacity: number; dispose(): void }[] = [];
   const groundMats: { opacity: number; dispose(): void }[] = [];
-  const disposables: { dispose(): void }[] = [mistTex, groundTex, palmTex, haloTex, beamTex];
+  const disposables: { dispose(): void }[] = [mistTex, groundTex, smokePuffTex, groundSmokeTex, palmTex, haloTex, beamTex];
 
   const outerCyls: { mesh: FountainObject3D; r: number; cx: number; cz: number }[] = [];
   const innerCyls: FountainObject3D[] = [];
+  const smokeBlankets: { mesh: FountainObject3D; speed: number; baseOpacity: number; mat: { opacity: number; dispose(): void } }[] = [];
+  interface SmokePuffCluster {
+    team: number;
+    root: FountainObject3D;
+    mat: { opacity: number; dispose(): void };
+    cx: number;
+    cz: number;
+    orbitR: number;
+    baseAngle: number;
+    phase: number;
+    speed: number;
+    swirlSpeed: number;
+    baseScale: number;
+    peakOpacity: number;
+    lowVisible: boolean;
+  }
+  const smokePuffs: SmokePuffCluster[] = [];
   const orbRings: { cx: number; cz: number; r: number; baseA: number; mesh: FountainObject3D }[] = [];
+
+  const puffPlaneGeo = new Gl(1, 1, 1, 1);
+  disposables.push(puffPlaneGeo);
 
   // 仙泉灵点共用材质与八角灵珠几何
   const orbGeo = new uf(0.08, 0.08, 0.14, 6, 1, false);
@@ -418,6 +508,79 @@ export function createFountainSanctuary(api: FountainApi) {
     groundMesh.position.set(cx, 0.08, cz);
     group.add(groundMesh);
     groundMats.push(groundMat);
+    disposables.push(groundGeo, groundMat);
+
+    // 贴地回旋治愈烟雾毯（双向慢转，在泉水地面铺出一层温润治疗云雾）
+    for (let layer = 0; layer < 2; layer++) {
+      const blanketGeo = new Gl(r * (layer === 0 ? 2.15 : 1.72), r * (layer === 0 ? 2.15 : 1.72), 1, 1);
+      blanketGeo.rotateX(-Math.PI / 2);
+      const blanketMat = new yM({
+        map: groundSmokeTex,
+        transparent: true,
+        opacity: layer === 0 ? 0.36 : 0.28,
+        depthWrite: false,
+        blending: NORMAL_BLENDING,
+        side: fi,
+      });
+      const blanketMesh = new Sn(blanketGeo, blanketMat);
+      blanketMesh.name = `fountain-smoke-blanket-${base.team}-${layer}`;
+      blanketMesh.position.set(cx, 0.22 + layer * 0.28, cz);
+      blanketMesh.rotation.y = base.team * 1.1 + layer * 0.9;
+      group.add(blanketMesh);
+      smokeBlankets.push({
+        mesh: blanketMesh,
+        speed: layer === 0 ? 0.16 : -0.22,
+        baseOpacity: layer === 0 ? 0.36 : 0.28,
+        mat: blanketMat,
+      });
+      disposables.push(blanketGeo, blanketMat);
+    }
+
+    // 20 簇立体交叉升腾治愈烟雾团（环绕治疗边界 + 泉心涌流，从高俯视角与近景皆清晰见烟雾）
+    const totalPuffs = 20;
+    for (let pIdx = 0; pIdx < totalPuffs; pIdx++) {
+      const onRim = pIdx < 12;
+      const frac = onRim ? pIdx / 12 : (pIdx - 12) / 8;
+      const orbitR = r * (onRim ? 0.68 + (pIdx % 3) * 0.13 : 0.22 + (pIdx % 3) * 0.15);
+      const baseAngle = frac * TAU + base.team * 0.7 + (onRim ? 0 : 0.42);
+      const puffRoot = new Ji();
+      puffRoot.name = `fountain-smoke-puff-${base.team}-${pIdx}`;
+      const puffMat = new yM({
+        map: smokePuffTex,
+        transparent: true,
+        opacity: 0.4,
+        depthWrite: false,
+        blending: NORMAL_BLENDING,
+        side: fi,
+      });
+      // 三片呈 38 度倾斜与交叉角的柔和云片，避免薄纸感，任何机位都呈丰满烟雾体积
+      const pA = new Sn(puffPlaneGeo, puffMat);
+      pA.rotation.set(-0.68, 0.4, 0);
+      const pB = new Sn(puffPlaneGeo, puffMat);
+      pB.rotation.set(0.68, -0.5, 0.25);
+      const pC = new Sn(puffPlaneGeo, puffMat);
+      pC.rotation.set(-Math.PI * 0.44, 0, (pIdx * 0.7) % Math.PI);
+      puffRoot.add(pA);
+      puffRoot.add(pB);
+      puffRoot.add(pC);
+      group.add(puffRoot);
+      disposables.push(puffMat);
+      smokePuffs.push({
+        team: base.team,
+        root: puffRoot,
+        mat: puffMat,
+        cx,
+        cz,
+        orbitR,
+        baseAngle,
+        phase: (pIdx * 0.173 + base.team * 0.31) % 1,
+        speed: 0.17 + (pIdx % 5) * 0.025,
+        swirlSpeed: (pIdx % 2 === 0 ? 1 : -1) * (0.14 + (pIdx % 3) * 0.04),
+        baseScale: onRim ? 1.55 + (pIdx % 3) * 0.25 : 1.35 + (pIdx % 2) * 0.28,
+        peakOpacity: onRim ? 0.46 : 0.38,
+        lowVisible: pIdx % 2 === 0,
+      });
+    }
     disposables.push(groundGeo, groundMat);
 
     const outerGeo = new uf(r * 1.01, r * 0.96, 1.38, 36, 1, true);
@@ -539,6 +702,10 @@ export function createFountainSanctuary(api: FountainApi) {
       for (const m of innerCyls) m.visible = !lowQuality;
       for (const mat of outerMistMats) mat.opacity = lowQuality ? 0.34 : 0.56;
       for (const mat of groundMats) mat.opacity = lowQuality ? 0.45 : 0.72;
+      for (const b of smokeBlankets) b.mat.opacity = lowQuality ? b.baseOpacity * 0.65 : b.baseOpacity;
+      for (const p of smokePuffs) {
+        if (lowQuality && !p.lowVisible) p.root.visible = false;
+      }
     },
     update(
       dt: number,
@@ -560,6 +727,9 @@ export function createFountainSanctuary(api: FountainApi) {
       for (let i = 0; i < innerCyls.length; i++) {
         innerCyls[i].rotation.y = -spin * 0.85;
       }
+      for (const b of smokeBlankets) {
+        if (!reduced) b.mesh.rotation.y += dt * b.speed;
+      }
       for (const orb of orbRings) {
         orb.mesh.visible = !lowQuality;
         if (!lowQuality) {
@@ -573,6 +743,7 @@ export function createFountainSanctuary(api: FountainApi) {
         }
       }
 
+      const teamHealing = [false, false];
       let rigIdx = 0;
       if (!state?.over && Array.isArray(state?.heroes)) {
         for (const h of state.heroes) {
@@ -587,6 +758,7 @@ export function createFountainSanctuary(api: FountainApi) {
 
           const activeHeal = h.hp < h.stats.maxHp * 0.995 || h.mana < h.stats.maxMana * 0.995;
           if (!activeHeal) continue;
+          if (h.team === 0 || h.team === 1) teamHealing[h.team] = true;
 
           if (!unitQuery.getPosition(h.id, tmpPos)) continue;
           const rig = palmRigs[rigIdx++];
@@ -614,6 +786,25 @@ export function createFountainSanctuary(api: FountainApi) {
           rig.palmMesh.scale.setScalar(0.96 + 0.06 * pulse);
           rig.beamMesh.scale.set(0.9 + 0.16 * pulse, 0.92 + 0.08 * pulse, 1);
         }
+      }
+
+      for (const p of smokePuffs) {
+        if (lowQuality && !p.lowVisible) {
+          p.root.visible = false;
+          continue;
+        }
+        p.root.visible = true;
+        const boost = teamHealing[p.team] ? 1.24 : 1.0;
+        const life = reduced ? p.phase : (p.phase + time * p.speed * (teamHealing[p.team] ? 1.28 : 1.0)) % 1;
+        const angle = p.baseAngle + (reduced ? 0 : time * p.swirlSpeed) + life * 0.32;
+        const rad = p.orbitR * (1 + life * 0.08);
+        const y = 0.18 + life * 2.25;
+        p.root.position.set(p.cx + Math.cos(angle) * rad, y, p.cz + Math.sin(angle) * rad);
+        p.root.rotation.y = angle + life * 0.6;
+        p.root.scale.setScalar(p.baseScale * (0.85 + life * 0.95));
+        const fadeIn = life < 0.2 ? life / 0.2 : 1;
+        const fadeOut = life > 0.62 ? (1 - life) / 0.38 : 1;
+        p.mat.opacity = p.peakOpacity * boost * Math.max(0, Math.min(1, fadeIn * fadeOut)) * (lowQuality ? 0.78 : 1);
       }
 
       for (let i = rigIdx; i < palmRigs.length; i++) {
