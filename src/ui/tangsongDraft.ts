@@ -10,6 +10,7 @@
 import { HEROES, HERO_ORDER, type HeroId } from '../config/heroes';
 import { ensureMatchSession, type MatchSessionState } from '../config/playerHandles';
 import { playTangSongCue } from '../audio/tangsongAudio';
+import { cinematicFlowEnabled } from './tangsongMotion';
 
 const preloadedStandees: HTMLImageElement[] = [];
 
@@ -143,7 +144,9 @@ export function mountTangSongDraftBar(
       if (disposed || playerLocked) return;
       playerLocked = true;
       session = ensureMatchSession(playerHero, session.seed);
-      playTangSongCue('seal-small');
+      if (!cinematicFlowEnabled()) {
+        playTangSongCue('seal-small');
+      }
       onAllLocked(session.seed);
     },
     dispose() {

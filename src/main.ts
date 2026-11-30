@@ -7,6 +7,7 @@ import {
   type SfxEntryLike,
 } from './audio/tangsongAudio';
 import { tangsongHeroVoice } from './audio/tangsongVoice';
+import { warmSharedCinemaBank } from './audio/cinematicDspCore';
 import { TANGSONG_DEW_API } from './engine/tangsongDew';
 import { createTowerDewVisuals, playDewPickupVfx } from './visuals/tangsongDew3D';
 import { BRAND } from './config/brand';
@@ -443,7 +444,7 @@ bootTangSongGlory({
   onBeforeSelectConfirm: (heroId: string) => {
     void playTangSongTransition('ink-wash', {
       from: { scene: 'select', heroId },
-      durationMs: 620,
+      durationMs: 840,
       mood: 0,
     });
   },
@@ -535,6 +536,15 @@ bootTangSongGlory({
 });
 
 syncMotionClasses();
+
+if (typeof window !== 'undefined') {
+  const idle = (window as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => void }).requestIdleCallback;
+  if (typeof idle === 'function') {
+    idle(() => warmSharedCinemaBank(), { timeout: 1200 });
+  } else {
+    setTimeout(() => warmSharedCinemaBank(), 450);
+  }
+}
 
 if (typeof document !== 'undefined' && document.fonts?.ready) {
   document.fonts.ready.then(() => {

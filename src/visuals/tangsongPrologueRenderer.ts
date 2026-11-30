@@ -371,7 +371,7 @@ vec3 evalLandscape(vec2 uv, float asp, float t, float scrollOff, vec2 cam, float
   return col;
 }
 
-// --- ACT III (13.8 - 21.8s): Wuxia Ink-Sword Rupture & Six Hero Beacons ---
+// --- ACT III (13.8 - 21.8s): Fibrous Paper-Tear Sword Rupture & Soft Song Lantern Beacons ---
 vec3 evalWuxiaOverlay(vec2 uv, float asp, float t, vec3 baseCol) {
   float localT = t - 13.8;
   if (localT <= 0.0) return baseCol;
@@ -379,27 +379,31 @@ vec3 evalWuxiaOverlay(vec2 uv, float asp, float t, vec3 baseCol) {
   vec2 q = (uv - 0.5) * vec2(asp, 1.0);
   vec3 col = baseCol;
 
-  // Sweeping calligraphic sword-qi slash across the dark river mist
+  // Sweeping calligraphic sword-qi tear with fibrous parchment bevel across dark river mist
   float slashP = clamp(localT / 1.15, 0.0, 1.0);
-  float slashFade = smoothstep(0.0, 0.07, localT) * (1.0 - smoothstep(1.55, 3.8, localT));
+  float slashFade = smoothstep(0.0, 0.07, localT) * (1.0 - smoothstep(1.65, 3.8, localT));
   if (slashFade > 0.001) {
     float u = (q.x + 0.95) / 1.90;
-    float arcY = mix(-0.14, 0.36, u) + 0.11 * sin(u * PI);
+    float tearJag = 0.012 * (fbm(vec2(u * 14.0, 3.0)) - 0.5) + 0.004 * (vnoise(vec2(u * 68.0, 7.0)) - 0.5);
+    float arcY = mix(-0.14, 0.36, u) + 0.11 * sin(u * PI) + tearJag;
     float distY = abs(q.y - arcY);
     float px = max(fwidth(distY), 0.0015);
 
     float tipMask = invstep(slashP - 0.08, slashP + 0.05, u) * smoothstep(-0.08, 0.06, u);
     float brushNoise = fbm(vec2(u * 13.0 - localT * 2.8, q.y * 26.0));
+    float fibreTeeth = smoothstep(0.45, 0.85, vnoise(vec2(u * 140.0, q.y * 45.0))) * exp(-distY * 72.0);
     float taper = sin(clamp(u, 0.0, 1.0) * PI);
-    float coreW = (0.0035 + 0.011 * taper) * (0.65 + 0.7 * brushNoise);
+    float coreW = (0.0032 + 0.010 * taper) * (0.65 + 0.7 * brushNoise);
 
     float core = invstep(coreW * 0.22, coreW + px * 2.0, distY) * tipMask * slashFade;
-    float halo = exp(-distY / max(0.018, 0.062 * taper)) * (0.45 + 0.55 * brushNoise) * tipMask * slashFade;
+    float bevel = exp(-abs(distY - coreW * 1.45) * 140.0) * (0.4 + 0.6 * fibreTeeth) * tipMask * slashFade;
+    float halo = exp(-distY / max(0.018, 0.058 * taper)) * (0.45 + 0.55 * brushNoise) * tipMask * slashFade;
     float inkWake = exp(-distY / 0.11) * smoothstep(0.35, 0.78, brushNoise) * tipMask * slashFade;
 
-    col = mix(col, vec3(0.004, 0.006, 0.009), inkWake * 0.65);
-    col += vec3(1.55, 0.44, 0.24) * halo * 0.62;
-    col += vec3(3.1, 2.55, 1.65) * core * 1.20;
+    col = mix(col, vec3(0.004, 0.006, 0.009), inkWake * 0.68);
+    col += vec3(1.15, 0.42, 0.22) * halo * 0.54;
+    col += vec3(1.85, 1.55, 1.15) * bevel * 0.45;
+    col += vec3(2.85, 2.35, 1.55) * core * 1.08;
   }
 
   // Rising restrained cinnabar & antique-gold embers (18 analytic sparks)
@@ -416,12 +420,12 @@ vec3 evalWuxiaOverlay(vec2 uv, float asp, float t, vec3 baseCol) {
       float d = length(q - ep);
       float r = mix(0.0028, 0.0068, hash11(fi * 3.1));
       float glow = exp(-d / r) * sin(life * PI) * emberEnv;
-      vec3 eCol = mod(fi, 3.0) < 1.0 ? vec3(1.95, 0.52, 0.28) : vec3(1.85, 1.38, 0.68);
-      col += eCol * glow * 0.50;
+      vec3 eCol = mod(fi, 3.0) < 1.0 ? vec3(1.85, 0.54, 0.28) : vec3(1.78, 1.32, 0.66);
+      col += eCol * glow * 0.46;
     }
   }
 
-  // Six luminous antique-gold & muted-celadon hero beacons igniting sequentially (14.6 .. 20.6s)
+  // Six atmospheric Song lantern-bokeh beacons igniting sequentially (14.6 .. 20.6s) — soft glowing discs, zero harsh outlines
   float sixOut = 1.0 - smoothstep(6.7, 7.8, localT);
   float bScale = mix(0.62, 1.0, smoothstep(0.42, 1.25, asp));
   for (int i = 0; i < 6; i++) {
@@ -430,100 +434,165 @@ vec3 evalWuxiaOverlay(vec2 uv, float asp, float t, vec3 baseCol) {
     if (ignite <= 0.001) continue;
     float gx = mix(-0.54, 0.54, fi / 5.0) * min(asp, 1.55) * 0.72;
     float gy = 0.11 + 0.052 * sin(fi * 1.25 + 0.5);
-    float d = length(q - vec2(gx, gy));
-    float ringR = 0.040 * bScale;
-    float ring = exp(-abs(d - ringR) * (80.0 / bScale)) * 0.62;
-    float orb = exp(-d * (19.0 / bScale)) * 0.52 + exp(-d * (5.2 / bScale)) * 0.20;
-    vec3 hTint = mod(fi, 2.0) < 0.5 ? vec3(1.55, 1.12, 0.52) : vec3(0.55, 0.96, 0.88);
-    col += hTint * (orb + ring) * ignite * (0.85 + 0.15 * sin(uRealT * 2.2 + fi));
+    vec2 center = vec2(gx, gy);
+    vec2 dv = q - center;
+    vec2 cd = normalize(center + 1e-5);
+    dv -= cd * dot(dv, cd) * min(0.32, length(center) * 0.26);
+    float rn = length(dv) / max(0.01, 0.044 * bScale);
+    float softDisc = (1.0 - smoothstep(0.32, 1.0, rn)) * (0.86 + 0.18 * smoothstep(0.55, 0.92, rn));
+    float mistHalo = exp(-rn * rn * 0.85) * 0.34;
+    vec3 hTint = mod(fi, 2.0) < 0.5 ? vec3(1.42, 1.02, 0.48) : vec3(0.48, 0.86, 0.78);
+    col += hTint * (softDisc * 0.42 + mistHalo) * ignite * (0.86 + 0.14 * sin(uRealT * 2.1 + fi));
   }
 
   return col;
 }
 
-// --- ACT IV (21.8 - 24.4s): Vertical Scroll-Spindle Breath Slit ---
-vec3 evalBreathSlit(vec2 uv, float asp, float localT, vec3 prevCol) {
-  float closeIn = smoothstep(0.0, 0.82, localT);
-  float xDist = abs(uv.x - 0.5) * asp;
-  float halfW = mix(asp * 0.65, 0.0036, closeIn);
-  float px = max(fwidth(xDist), 0.001);
-  float slitMask = invstep(halfW - px, halfW + px * 2.0, xDist);
+// --- ACT IV (21.8 - 24.4s): Line Vibrating Golden Silk String Collapse & Breath Stillness ---
+float lineStringY(float x, float q) {
+  float a = smoothstep(0.08, 0.36, q) * (1.0 - smoothstep(0.64, 0.94, q));
+  float phaseT = q * 16.0;
+  float w = sin(PI * x);
+  return 0.5 + a * w * (
+    0.048 * sin(PI * x) * cos(phaseT)
+    + 0.026 * sin(2.0 * PI * x + 0.3) * cos(phaseT * 1.9 + 0.6)
+    + 0.012 * sin(5.0 * PI * x) * cos(phaseT * 3.1)
+  );
+}
 
-  vec3 lacquer = toLin(vec3(0.055, 0.068, 0.078));
-  float breathe = 0.76 + 0.24 * sin(localT * 3.0);
-  float spindleGlow = exp(-xDist * 24.0) * smoothstep(0.32, 1.0, closeIn) * breathe;
-  float spindleCore = exp(-xDist * 185.0) * smoothstep(0.42, 1.0, closeIn) * breathe;
-  float verticalFade = smoothstep(0.06, 0.28, uv.y) * invstep(0.72, 0.94, uv.y);
+vec3 evalLineCollapse(vec2 uv, float asp, float localT, float tVal, vec2 cam) {
+  float q = clamp(localT / 2.6, 0.0, 1.0);
+  float distX = abs(uv.x - 0.5) * 2.0;
+  float kCol = clamp((q - 0.02 - 0.14 * distX - 0.012 * sin(uv.x * 40.0)) / 0.38, 0.0, 1.0);
+  kCol = kCol * kCol * (3.0 - 2.0 * kCol);
+  float colH = mix(1.0, 0.0032, kCol);
+
+  float y1 = lineStringY(uv.x, q);
+  float yc = mix(0.5, y1, smoothstep(0.95, 0.35, colH));
+  float yCol = (uv.y - yc) / colH + 0.5;
+
+  vec3 lacquer = toLin(vec3(0.042, 0.052, 0.062));
+  vec3 col = lacquer;
+
+  if (q < 0.62 && yCol >= 0.0 && yCol <= 1.0) {
+    float scrollOff = (21.8 - 6.2) * 0.068;
+    vec2 su = vec2(uv.x, clamp(yCol, 0.001, 0.999));
+    vec3 sceneCol = evalWuxiaOverlay(su, asp, 21.79, evalLandscape(su, asp, 21.79, scrollOff, cam, 1.0, 0.0));
+    float cov = smoothstep(0.0, 0.012, min(yCol, 1.0 - yCol));
+    float gainBoost = 1.0 + 1.15 * pow(1.0 - colH, 5.0);
+    col = mix(lacquer, sceneCol * gainBoost * (1.0 - smoothstep(0.32, 0.62, q)), cov);
+  }
+
+  // Vibrating glowing golden-jade silk string with triple-exponential optical halo
+  float holdStr = smoothstep(0.10, 0.34, q) * (1.0 - smoothstep(0.84, 1.0, q));
+  float slope = (lineStringY(uv.x + 0.002, q) - lineStringY(uv.x - 0.002, q)) / 0.004 / asp;
+  float dy = abs(uv.y - y1) / sqrt(1.0 + slope * slope);
+  float strW = mix(0.0042, 0.0014, smoothstep(0.12, 0.45, q));
+  float core = invstep(strW * 0.4, strW * 1.4, dy);
+  float halo = exp(-dy * 78.0) * 0.55 + exp(-dy * 15.0) * 0.18 + exp(-dy * 4.2) * 0.055;
+  float sweep = 0.85 + 0.15 * sin(uv.x * 24.0 - q * 54.0);
+  vec3 threadCol = mix(vec3(1.18, 0.86, 0.44), vec3(2.35, 1.88, 1.22), core);
+  col += threadCol * (core * 1.35 + halo * sweep) * holdStr * smoothstep(0.02, 0.25, colH < 0.7 ? 1.0 : q);
+
+  // Subtle horizontal phosphor shimmer left behind by the collapsing mist
+  float ghostFade = (1.0 - smoothstep(0.18, 0.65, q)) * smoothstep(0.95, 0.55, colH);
+  col += vec3(0.18, 0.26, 0.28) * exp(-abs(uv.y - 0.5) * 7.5) * ghostFade * 0.22;
 
   // Warm pre-dawn ignition bead right before 24.4s
   float beadP = smoothstep(1.98, 2.60, localT);
   float bead = exp(-length((uv - 0.5) * vec2(asp, 1.0)) * 9.5) * beadP;
-
-  vec3 col = mix(lacquer, prevCol * (1.0 - closeIn * 0.68), slitMask);
-  col += vec3(1.18, 0.82, 0.42) * spindleGlow * verticalFade * 0.40;
-  col += vec3(2.25, 1.78, 1.12) * spindleCore * verticalFade * 0.90;
-  col += vec3(2.95, 2.02, 1.04) * bead * 1.18;
+  col += vec3(2.75, 1.92, 0.98) * bead * 1.05;
   return col;
 }
 
-// --- ACT V (24.4 - 30.0s): Antique-Gold Bianjing Dawn, Cat's-Eye Bokeh & Seal Shockwave ---
+// --- ACT V (24.4 - 30.0s): Cat's-Eye Daybreak Optical Bokeh & Slam Seal Impact Ripple ---
 vec3 evalDawnBokeh(vec2 uv, float asp, float localT, vec2 cam) {
   float openP = smoothstep(0.0, 1.05, localT);
-  vec2 q = (uv - 0.5) * vec2(asp, 1.0) + cam * 0.025;
+  float sealT = localT - 0.75;
+
+  // Seal impact camera shake & radial damped ripple (slam physics)
+  vec2 shake = vec2(0.0);
+  if (sealT > 0.0 && sealT < 1.6) {
+    float decay = exp(-sealT * 6.5);
+    float ph = sealT * 34.0;
+    shake = vec2(sin(ph + 0.4) * 0.0045, cos(ph * 1.27) * 0.0085) * decay;
+  }
+
+  vec2 uvS = uv + shake;
+  vec2 q = (uvS - 0.5) * vec2(asp, 1.0) + cam * 0.025;
+  float r = length(q);
+  vec2 rDir = q / max(r, 1e-4);
+
+  if (sealT > 0.0 && sealT < 2.2) {
+    float waveR = 0.04 + 1.38 * (1.0 - exp(-sealT * 2.3));
+    float x = r - waveR;
+    float amp = exp(-sealT * 2.6);
+    float env = exp(-x * x * 38.0) * amp;
+    float g = (cos(x * 34.0) * 34.0 - 2.0 * 38.0 * x * sin(x * 34.0)) * env / 34.0;
+    q -= rDir * g * 0.010;
+    uvS -= (rDir * g * 0.010) / vec2(asp, 1.0);
+  }
 
   vec3 bgLow = vec3(0.010, 0.011, 0.015);
   vec3 bgMid = vec3(0.16, 0.072, 0.036);
   vec3 bgHi  = vec3(0.008, 0.011, 0.017);
-  vec3 col = mix(bgLow, bgMid, smoothstep(0.08, 0.42, uv.y));
-  col = mix(col, bgHi, smoothstep(0.42, 0.96, uv.y));
+  vec3 col = mix(bgLow, bgMid, smoothstep(0.08, 0.42, uvS.y));
+  col = mix(col, bgHi, smoothstep(0.42, 0.96, uvS.y));
 
   float hBeam = exp(-abs(q.y + 0.05) * 9.0) * exp(-abs(q.x) * 1.15) * openP;
   float coreSun = exp(-length((q - vec2(0.0, -0.05)) * vec2(0.85, 1.25)) * 2.8) * openP;
   col += vec3(1.42, 0.72, 0.26) * hBeam * 0.52;
   col += vec3(1.80, 1.08, 0.42) * coreSun * 0.54;
 
-  // Silhouetted Song peaks grounding the restrained golden dawn
+  // Silhouetted Song peaks grounding the golden dawn
   for (int i = 0; i < 3; i++) {
     float fi = float(i);
     float d01 = fi / 2.0;
-    float mx = (uv.x - 0.5) * asp + cam.x * (0.04 + d01 * 0.08) + fi * 0.35;
+    float mx = (uvS.x - 0.5) * asp + cam.x * (0.04 + d01 * 0.08) + fi * 0.35;
     float ridge = mountainRidge(mx, 9.2 + fi * 2.1, mix(0.75, 1.25, d01), mix(0.22, 0.14, d01), mix(0.32, 0.16, d01), mix(-0.35, 0.42, d01));
-    float mask = invstep(ridge - 0.004, ridge + 0.006, uv.y);
-    float crest = clamp((ridge - uv.y) / 0.14, 0.0, 1.0);
+    float mask = invstep(ridge - 0.004, ridge + 0.006, uvS.y);
+    float crest = clamp((ridge - uvS.y) / 0.14, 0.0, 1.0);
     vec3 peakCol = mix(vec3(0.022, 0.024, 0.030), vec3(0.005, 0.007, 0.010), d01);
     float rimGold = exp(-crest * 11.0) * openP * (1.0 - d01 * 0.45);
     peakCol += vec3(1.52, 0.88, 0.36) * rimGold * 0.38;
     col = mix(col, peakCol, mask);
   }
 
-  // 18 Golden-angle Vogel-disk optical bokeh orbs (strictly warm cinnabar & antique gold)
+  // 18 Golden-angle Vogel-disk cat's-eye optical bokeh orbs (aperture squash + soft limb glow + onion diffraction)
   for (int i = 0; i < 18; i++) {
     float fi = float(i);
     float ang = fi * GOLDEN_ANGLE + localT * 0.055;
-    float rDist = sqrt((fi + 0.5) / 18.0) * 0.76 * mix(0.25, 1.0, openP);
+    float rDist = sqrt((fi + 0.5) / 18.0) * 0.74 * mix(0.25, 1.0, openP);
     vec2 center = vec2(cos(ang), sin(ang) * 0.58 + 0.04) * rDist;
     vec2 dv = q - center;
-    float d = length(dv * vec2(1.0 + 0.14 * abs(center.x), 1.0));
-    float rad = mix(0.020, 0.050, hash11(fi * 4.7 + 2.1)) * (0.78 + 0.22 * openP);
-    float disc = invstep(rad - 0.005, rad + 0.006, d);
-    float ring = invstep(0.0, 0.009, abs(d - rad * 0.86));
-    float alpha = (disc * 0.16 + ring * 0.38) * openP * (0.65 + 0.35 * sin(localT * 1.4 + fi));
-    vec3 bCol = mod(fi, 4.0) < 1.0 ? vec3(1.95, 0.52, 0.28) : vec3(2.05, 1.44, 0.62);
-    col += bCol * alpha * 0.34;
+    vec2 cd = normalize(center + 1e-5);
+    float cat = min(0.42, length(center) * 0.34);
+    dv -= cd * dot(dv, cd) * cat;
+    float rad = mix(0.024, 0.058, hash11(fi * 4.7 + 2.1)) * (0.78 + 0.22 * openP);
+    float rn = length(dv) / max(0.001, rad);
+    float soft = clamp(0.18 + 0.16 * hash11(fi * 2.9), 0.12, 0.45);
+    float d = 1.0 - smoothstep(1.0 - soft, 1.0, rn);
+    float rim = 0.82 + 0.28 * smoothstep(0.62, 0.94, rn) * (1.0 - soft);
+    float onion = 1.0 + 0.03 * sin(rn * 26.0);
+    float alpha = d * rim * onion * openP * (0.65 + 0.35 * sin(localT * 1.4 + fi));
+    vec3 bCol = mod(fi, 4.0) < 1.0 ? vec3(1.85, 0.52, 0.28) : vec3(1.92, 1.38, 0.60);
+    col += bCol * alpha * 0.19;
   }
 
-  // Vermilion-gold shockwave synchronized with the「演武」seal stamp at t = 25.15s (localT = 0.75s)
-  float sealT = localT - 0.75;
-  if (sealT > 0.0 && sealT < 2.5) {
-    float u = sealT / 2.5;
-    float waveR = mix(0.02, 0.98, 1.0 - pow(1.0 - u, 3.0));
-    float wave = exp(-abs(length(q) - waveR) * 34.0) * (1.0 - u);
-    col += vec3(2.35, 0.64, 0.30) * wave * 0.80;
+  // Subtle seal ripple light glint & scattered paper fibres when «演武» stamps
+  if (sealT > 0.0 && sealT < 1.8) {
+    float waveR = 0.04 + 1.38 * (1.0 - exp(-sealT * 2.3));
+    float amp = exp(-sealT * 3.0);
+    float rimGlint = exp(-pow((r - waveR) * 42.0, 2.0)) * amp;
+    col += vec3(1.65, 0.68, 0.34) * rimGlint * 0.14;
+    float airDark = 1.0 - 0.12 * exp(-sealT * 5.0) * smoothstep(0.2, 1.1, r);
+    col *= airDark;
   }
 
-  float revealW = mix(0.004, asp * 0.8, smoothstep(0.0, 0.58, localT));
-  float reveal = invstep(revealW - 0.02, revealW + 0.06, abs(uv.x - 0.5) * asp);
-  vec3 lacquer = toLin(vec3(0.055, 0.068, 0.078));
+  // Reveal vertically outward from the collapsed golden thread in the first 0.58s
+  float revealH = mix(0.003, 0.9, smoothstep(0.0, 0.58, localT));
+  float reveal = invstep(revealH - 0.02, revealH + 0.08, abs(uv.y - 0.5));
+  vec3 lacquer = toLin(vec3(0.042, 0.052, 0.062));
   col = mix(lacquer, col, reveal);
   return col;
 }
@@ -548,15 +617,25 @@ void main() {
 
   if (t < 6.2) {
     vec3 paper = evalActPaper(vUv, asp, t, cam, ripple);
-    float blendToMtn = smoothstep(4.85, 6.2, t);
-    if (blendToMtn > 0.001) {
-      vec3 mtn = evalLandscape(vUv, asp, t, 0.0, cam, 0.0, ripple);
-      lin = mix(paper, mtn, blendToMtn);
+    if (t > 4.65) {
+      // Meniscus liquid wash front sweeping across Act I Xuan scroll into Act II Bian River
+      float wp = clamp((t - 4.65) / 1.55, 0.0, 1.0);
+      vec2 wq = vUv * vec2(asp, 1.0);
+      float sDir = dot(wq, normalize(vec2(0.32, 1.0)));
+      float lipFront = mix(-0.18, 1.75 + 0.25 * max(0.0, asp - 1.5), wp * (0.55 + 0.45 * wp));
+      float lipWarp = 0.11 * (fbm(wq * 2.4 + vec2(wp * 2.0, 0.0)) - 0.5) * 2.0 + 0.022 * sin(wq.x * 9.0 + t * 4.0);
+      float lipDist = lipFront - sDir + lipWarp;
+      float wetMask = smoothstep(-0.04, 0.14, lipDist);
+      float meniscusRim = exp(-pow(max(lipDist, -0.02) * 9.0, 2.0)) * (1.0 - smoothstep(0.75, 1.0, wp));
+      vec2 refractCam = cam + vec2(lipDist * 0.045, -meniscusRim * 0.06);
+      vec3 mtn = evalLandscape(vUv, asp, t, 0.0, refractCam, 0.0, ripple);
+      mtn = mix(mtn, mtn * 0.78 + vec3(0.28, 0.24, 0.18), meniscusRim * 0.55);
+      lin = mix(paper, mtn, wetMask);
+      agxMix = wetMask;
+      halation = wetMask * 0.16;
     } else {
       lin = paper;
     }
-    agxMix = blendToMtn;
-    halation = blendToMtn * 0.14;
   } else if (t < 21.8) {
     float scrollOff = (t - 6.2) * 0.068;
     float nightMix = smoothstep(12.8, 14.6, t);
@@ -567,19 +646,13 @@ void main() {
     agxMix = 1.0;
     halation = mix(0.16, 0.32, nightMix);
   } else if (t < 24.4) {
-    float localT = t - 21.8;
-    vec3 prev = vec3(0.0);
-    if (localT < 0.85) {
-      float scrollOff = (21.8 - 6.2) * 0.068;
-      prev = evalWuxiaOverlay(vUv, asp, 21.79, evalLandscape(vUv, asp, 21.79, scrollOff, cam, 1.0, 0.0));
-    }
-    lin = evalBreathSlit(vUv, asp, localT, prev);
+    lin = evalLineCollapse(vUv, asp, t - 21.8, t, cam);
     agxMix = 1.0;
-    halation = 0.28;
+    halation = 0.30;
   } else {
     lin = evalDawnBokeh(vUv, asp, t - 24.4, cam);
     agxMix = 1.0;
-    halation = 0.36;
+    halation = 0.34;
   }
 
   if (uHold > 0.005) {
@@ -864,12 +937,12 @@ export class TangSongPrologueRenderer {
     } else if (t < 24.4) {
       ctx.fillStyle = '#0e1215';
       ctx.fillRect(0, 0, w, h);
-      const grad = ctx.createLinearGradient(w * 0.5 - 6, 0, w * 0.5 + 6, 0);
+      const grad = ctx.createLinearGradient(0, h * 0.5 - 8, 0, h * 0.5 + 8);
       grad.addColorStop(0, 'rgba(218, 178, 108, 0)');
       grad.addColorStop(0.5, 'rgba(244, 216, 152, 0.88)');
       grad.addColorStop(1, 'rgba(218, 178, 108, 0)');
       ctx.fillStyle = grad;
-      ctx.fillRect(w * 0.5 - 6, h * 0.16, 12, h * 0.68);
+      ctx.fillRect(w * 0.08, h * 0.5 - 8, w * 0.84, 16);
     } else {
       const grad = ctx.createRadialGradient(w * 0.5, h * 0.54, 0, w * 0.5, h * 0.5, Math.max(w, h) * 0.68);
       grad.addColorStop(0, '#5a2d1a');
@@ -877,19 +950,21 @@ export class TangSongPrologueRenderer {
       grad.addColorStop(1, '#0e1215');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
-      // Warm antique-gold bokeh rings for WebGL-disabled browsers
+      // Warm soft antique-gold bokeh discs for WebGL-disabled browsers
       const localT = t - 24.4;
       for (let i = 0; i < 10; i++) {
         const ang = i * 2.399963 + localT * 0.05;
         const dist = Math.sqrt((i + 0.5) / 10) * Math.min(w, h) * 0.44;
         const bx = w * 0.5 + Math.cos(ang) * dist * 1.3;
         const by = h * 0.5 + Math.sin(ang) * dist * 0.72;
-        const br = Math.min(w, h) * (0.018 + (i % 3) * 0.008);
-        ctx.strokeStyle = i % 4 === 0 ? 'rgba(212, 86, 56, 0.24)' : 'rgba(232, 184, 102, 0.22)';
-        ctx.lineWidth = 2;
+        const br = Math.min(w, h) * (0.022 + (i % 3) * 0.01);
+        const bg = ctx.createRadialGradient(bx, by, 0, bx, by, br);
+        bg.addColorStop(0, i % 4 === 0 ? 'rgba(212, 86, 56, 0.18)' : 'rgba(232, 184, 102, 0.18)');
+        bg.addColorStop(1, 'rgba(232, 184, 102, 0)');
+        ctx.fillStyle = bg;
         ctx.beginPath();
         ctx.arc(bx, by, br, 0, Math.PI * 2);
-        ctx.stroke();
+        ctx.fill();
       }
     }
     ctx.restore();
