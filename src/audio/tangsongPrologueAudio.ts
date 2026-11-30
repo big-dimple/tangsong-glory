@@ -508,21 +508,17 @@ export class TangSongPrologueAudio {
       this.dry = dry;
 
       const wet = ctx.createGain();
-      wet.gain.value = 0.36;
+      let conv: ConvolverNode | null = null;
       if (typeof ctx.createConvolver === 'function') {
-        const conv = ctx.createConvolver();
-        conv.buffer = buildSilkHallIR(ctx);
+        wet.gain.setValueAtTime(0, now);
+        conv = ctx.createConvolver();
         wet.connect(conv);
         conv.connect(master);
       } else {
+        wet.gain.value = 0.36;
         wet.connect(master);
       }
       this.wet = wet;
-
-      const padBuf = buildPentatonicPadLoop(ctx);
-      const padSrc = ctx.createBufferSource();
-      padSrc.buffer = padBuf;
-      padSrc.loop = true;
 
       const padFilter = ctx.createBiquadFilter();
       padFilter.type = 'lowpass';
@@ -531,41 +527,73 @@ export class TangSongPrologueAudio {
 
       const padGain = ctx.createGain();
       padGain.gain.setValueAtTime(0.0, now);
-      padGain.gain.linearRampToValueAtTime(0.26, now + 1.4);
 
-      padSrc.connect(padFilter);
       padFilter.connect(padGain);
       padGain.connect(dry);
       padGain.connect(wet);
-      padSrc.start(now);
 
-      this.padSrc = padSrc;
       this.padFilter = padFilter;
       this.padGain = padGain;
 
-      // Time-sliced prebuild so click & rAF never stall
-      this.buffers.set('ink', buildInkDropBuffer(ctx));
-      const prebuildQueue: readonly [number, string, () => AudioBuffer][] = [
-        [220, `guqin-${D_PENTATONIC_HZ[5]}`, () => buildGuqinPluckBuffer(ctx, D_PENTATONIC_HZ[5])],
-        [480, `guqin-${D_PENTATONIC_HZ[3]}`, () => buildGuqinPluckBuffer(ctx, D_PENTATONIC_HZ[3])],
-        [780, 'xiao', () => buildXiaoBreathBuffer(ctx)],
-        [1150, `guqin-${D_PENTATONIC_HZ[7]}`, () => buildGuqinPluckBuffer(ctx, D_PENTATONIC_HZ[7])],
-        [1500, 'sword', () => buildSwordSlashBuffer(ctx)],
-        [1850, `guqin-${D_PENTATONIC_HZ[6]}`, () => buildGuqinPluckBuffer(ctx, D_PENTATONIC_HZ[6])],
-        [2200, `guqin-${D_PENTATONIC_HZ[8]}`, () => buildGuqinPluckBuffer(ctx, D_PENTATONIC_HZ[8])],
-        [2550, `guqin-${D_PENTATONIC_HZ[10]}`, () => buildGuqinPluckBuffer(ctx, D_PENTATONIC_HZ[10])],
-        [2950, 'seal', () => buildSealDrumBuffer(ctx)],
-      ];
-      for (const [delayMs, key, build] of prebuildQueue) {
+      // Time-slice all heavy DSP buffer builds off the synchronous click tick so the
+      // opening click & first WebGL frame paint with near-zero main-thread stall while
+      // AudioContext creation/resume stays synchronously inside the user gesture.
+      const scheduleBuild = (delayMs: number, task: () => void) => {
         const timer = setTimeout(() => {
-          if (this.disposed || this.ctx !== ctx || this.buffers.has(key)) return;
+          if (this.disposed || this.ctx !== ctx) return;
           try {
-            this.buffers.set(key, build());
+            task();
           } catch {
             /* Optional prebuild error on teardown. */
           }
         }, delayMs);
         this.prebuildTimers.push(timer);
+      };
+
+      scheduleBuild(16, () => {
+        const padBuf = buildPentatonicPadLoop(ctx);
+        if (this.disposed || this.ctx !== ctx) return;
+        const padSrc = ctx.createBufferSource();
+        padSrc.buffer = padBuf;
+        padSrc.loop = true;
+        padSrc.connect(padFilter);
+        const t = ctx.currentTime;
+        padGain.gain.cancelScheduledValues(t);
+        padGain.gain.setValueAtTime(0.0, t);
+        padGain.gain.setTargetAtTime(0.18, t, 0.45);
+        padSrc.start(t);
+        this.padSrc = padSrc;
+      });
+
+      if (conv) {
+        const convolver = conv;
+        scheduleBuild(90, () => {
+          const ir = buildSilkHallIR(ctx);
+          if (this.disposed || this.ctx !== ctx) return;
+          convolver.buffer = ir;
+          const t = ctx.currentTime;
+          wet.gain.setValueAtTime(0, t);
+          wet.gain.linearRampToValueAtTime(0.36, t + 0.25);
+        });
+      }
+
+      const prebuildQueue: readonly [number, string, () => AudioBuffer][] = [
+        [180, 'ink', () => buildInkDropBuffer(ctx)],
+        [290, `guqin-${D_PENTATONIC_HZ[5]}`, () => buildGuqinPluckBuffer(ctx, D_PENTATONIC_HZ[5])],
+        [520, `guqin-${D_PENTATONIC_HZ[3]}`, () => buildGuqinPluckBuffer(ctx, D_PENTATONIC_HZ[3])],
+        [820, 'xiao', () => buildXiaoBreathBuffer(ctx)],
+        [1180, `guqin-${D_PENTATONIC_HZ[7]}`, () => buildGuqinPluckBuffer(ctx, D_PENTATONIC_HZ[7])],
+        [1520, 'sword', () => buildSwordSlashBuffer(ctx)],
+        [1860, `guqin-${D_PENTATONIC_HZ[6]}`, () => buildGuqinPluckBuffer(ctx, D_PENTATONIC_HZ[6])],
+        [2200, `guqin-${D_PENTATONIC_HZ[8]}`, () => buildGuqinPluckBuffer(ctx, D_PENTATONIC_HZ[8])],
+        [2550, `guqin-${D_PENTATONIC_HZ[10]}`, () => buildGuqinPluckBuffer(ctx, D_PENTATONIC_HZ[10])],
+        [2950, 'seal', () => buildSealDrumBuffer(ctx)],
+      ];
+      for (const [delayMs, key, build] of prebuildQueue) {
+        scheduleBuild(delayMs, () => {
+          if (this.buffers.has(key)) return;
+          this.buffers.set(key, build());
+        });
       }
     } catch {
       this.disposeImmediate();
@@ -621,7 +649,9 @@ export class TangSongPrologueAudio {
 
       try {
         this.padFilter?.frequency.setTargetAtTime(targetFreq, now, 0.14);
-        this.padGain?.gain.setTargetAtTime(targetPad, now, 0.16);
+        if (this.padSrc) {
+          this.padGain?.gain.setTargetAtTime(targetPad, now, 0.16);
+        }
       } catch {
         /* Ignore automation errors on teardown. */
       }

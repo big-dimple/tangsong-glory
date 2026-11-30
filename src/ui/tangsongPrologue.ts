@@ -9,6 +9,7 @@
  *   第五幕 (24.4–30.0s) 霁光开卷 · 演武落印（朱砂「演武」御印镇落，请点将出征）
  */
 import { HEROES, type HeroId } from '../config/heroes';
+import { setGlobalPrologueIsolated } from '../audio/tangsongAudio';
 import { TangSongPrologueAudio } from '../audio/tangsongPrologueAudio';
 import { TangSongPrologueRenderer } from '../visuals/tangsongPrologueRenderer';
 import { prefersReducedMotion } from './tangsongMotion';
@@ -369,6 +370,7 @@ function resolveDefaultPrologueGain(): number {
 
 function defaultSetBgmIsolated(isolated: boolean): void {
   try {
+    setGlobalPrologueIsolated(isolated);
     const music = (
       window as { __moba?: { audio?: { music?: { setPrologueIsolated?: (on: boolean) => void } } } }
     ).__moba?.audio?.music;
@@ -635,6 +637,7 @@ export function playStoryPrologue(options: PlayStoryPrologueOptions = {}): Promi
         if (options.explicitReplay) setBgmIsolated(false);
       }
 
+      if (outcome === 'skipped') root.classList.add('is-fast-close');
       root.classList.add('is-closing');
       closeTimer = setTimeout(() => {
         closeTimer = undefined;
@@ -647,7 +650,7 @@ export function playStoryPrologue(options: PlayStoryPrologueOptions = {}): Promi
         root.remove();
         if (!isHoldPreview && !options.explicitReplay) setBgmIsolated(false);
         settle(outcome);
-      }, outcome === 'skipped' ? 240 : 340);
+      }, outcome === 'skipped' ? 260 : 360);
     };
 
     const cancelImmediate = () => {
@@ -688,10 +691,10 @@ export function playStoryPrologue(options: PlayStoryPrologueOptions = {}): Promi
       if (event.key === 'Tab') {
         event.preventDefault();
         event.stopImmediatePropagation();
-        skipBtn.focus({ preventScroll: true });
+        if (!skipBtn.disabled) skipBtn.focus({ preventScroll: true });
         return;
       }
-      if ((event.key === 'Enter' || event.key === ' ') && document.activeElement === skipBtn) {
+      if ((event.key === 'Enter' || event.key === ' ') && document.activeElement === skipBtn && !skipBtn.disabled) {
         event.preventDefault();
         event.stopImmediatePropagation();
         finish('skipped');
@@ -752,6 +755,8 @@ export function playStoryPrologue(options: PlayStoryPrologueOptions = {}): Promi
       }
       eyebrowEl.classList.toggle('is-on', frame.showEyebrow);
       skipBtn.classList.toggle('is-on', frame.showSkip);
+      skipBtn.disabled = !frame.showSkip;
+      skipBtn.tabIndex = frame.showSkip ? 0 : -1;
 
       const syncSlot = (
         slotEl: HTMLElement,

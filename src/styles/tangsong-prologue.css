@@ -34,6 +34,10 @@
   transition: opacity 340ms ease;
 }
 
+.ts-prologue.is-closing.is-fast-close {
+  transition-duration: 240ms;
+}
+
 .ts-prologue.is-idle {
   cursor: none;
 }
@@ -102,7 +106,7 @@
 }
 
 .ts-prologue-skip {
-  pointer-events: auto;
+  pointer-events: none;
   min-height: 40px;
   padding: 7px 16px;
   border: 1px solid rgba(208, 184, 136, 0.56);
@@ -124,6 +128,7 @@
 }
 
 .ts-prologue-skip.is-on {
+  pointer-events: auto;
   opacity: 0.96;
   transform: translateY(0);
 }

@@ -451,6 +451,16 @@ function shuffleTrackIds(excludeFirst?: BgmTrackId | null): BgmTrackId[] {
   return pool;
 }
 
+let globalPrologueIsolated = false;
+const activeMusicControllers = new Set<MusicController>();
+
+export function setGlobalPrologueIsolated(isolated: boolean): void {
+  globalPrologueIsolated = Boolean(isolated);
+  for (const ctrl of activeMusicControllers) {
+    ctrl.setPrologueIsolated?.(globalPrologueIsolated);
+  }
+}
+
 export function createTangSongMusic(mixer: AudioMixerLike): MusicController {
   let curTrack = 'none';
   let disposed = false;
@@ -461,7 +471,7 @@ export function createTangSongMusic(mixer: AudioMixerLike): MusicController {
   let preferMp3 = false;
   let mp3RetriedForSong = false;
   let battleBgmEnabled = true;
-  let prologueIsolated = false;
+  let prologueIsolated = globalPrologueIsolated;
   let curIntensity = 0;
   let fadingOutEnd = false;
   let freshEntryFade = true;
@@ -690,7 +700,7 @@ export function createTangSongMusic(mixer: AudioMixerLike): MusicController {
     }
   }
 
-  return {
+  const controller: MusicController = {
     get track() {
       return curTrack;
     },
@@ -824,6 +834,7 @@ export function createTangSongMusic(mixer: AudioMixerLike): MusicController {
     dispose() {
       if (disposed) return;
       disposed = true;
+      activeMusicControllers.delete(controller);
       curTrack = 'none';
       clearTimers();
       if (typeof document !== 'undefined') {
@@ -856,6 +867,8 @@ export function createTangSongMusic(mixer: AudioMixerLike): MusicController {
       currentSongId = null;
     },
   };
+  activeMusicControllers.add(controller);
+  return controller;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
