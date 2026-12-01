@@ -3,8 +3,8 @@
  *
  *   1. frost_golem （执政官 · 白球 · 蓝 Buff）：无外框圆线、纯 3D 体积沸腾等离子云团 + 560 颗无序高频粒子群与溢出火星 + 裂空径向电弧
  *   2. ember_golem （暗黑执政官 · 红球 · 红 Buff）：低绿通道防 AgX 偏黄偏粉的深红体积等离子云 + 560 颗猩红混乱粒子流 + 溢出赤星火
- *   3. glimwing    （霜鬃天马 · 双人小野怪）：小体型紧凑升腾雪白冰蓝霜雾微粒
- *   4. mossback    （九喇嘛 · 小野怪）：小体型紧致九尾赤橙查克拉火灵星火
+ *   3. glimwing    （蓝焰独角兽 · 双人小野怪）：四蹄蓝焰火柱 + 额角苍蓝光辉
+ *   4. mossback    （九喇嘛 · 小野怪）：四爪赤红烈焰火柱 + 尾兽查克拉火灵星火
  */
 
 export interface MonsterAuraApi {
@@ -354,55 +354,71 @@ void main() {
 }
 `;
 
-const MOTE_VERT = /* glsl */ `
-attribute vec4 aParams; // (phase0, radius, angle0, speed)
-attribute vec4 aStyle;  // (size, height, sway, tint)
+const FOOT_FLAME_VERT = /* glsl */ `
+attribute vec3 aFoot;   // 局部坐标下四蹄 / 四爪 / 额角锚点
+attribute vec4 aParams; // (phase0, spreadR, angle0, speed)
+attribute vec4 aStyle;  // (size, riseH, swayAmp, kindFlag)
 
 uniform float uTime;
 uniform float uPixelScale;
+uniform float uMove;
 
 varying float vLife;
-varying float vTint;
+varying float vSeed;
+varying float vWobble;
 
 void main() {
   float life = fract(aParams.x + uTime * aParams.w);
-  float r = aParams.y * (0.65 + 0.65 * life);
-  float ang = aParams.z + uTime * (0.85 + aStyle.z * 0.45) + life * 1.7;
-  float y = life * aStyle.y;
-  float x = cos(ang) * r + sin(uTime * 1.4 + aParams.z) * aStyle.z * life;
-  float z = sin(ang) * r - life * 0.14 * aStyle.z;
+  float r = aParams.y * (1.0 - 0.35 * life);
+  float ang = aParams.z + uTime * 1.6 + life * 1.4;
+  float sway = sin(uTime * 11.0 + aParams.x * 23.0 + life * 6.5) * aStyle.z * life;
+  vec3 p = aFoot;
+  p.x += cos(ang) * r + sway;
+  p.y += life * aStyle.y;
+  p.z += sin(ang) * r - uMove * life * life * 0.36;
 
-  vec4 mvPosition = modelViewMatrix * vec4(x, y, z, 1.0);
+  vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
   float dist = max(1.2, -mvPosition.z);
-  float grow = 0.72 + sin(life * 3.1415926) * 0.65;
-  gl_PointSize = clamp(aStyle.x * grow * uPixelScale / dist, 2.0, 26.0);
+  float grow = 0.85 + sin(life * 3.1415926) * 0.58;
+  gl_PointSize = clamp(aStyle.x * grow * uPixelScale / dist, 4.0, 42.0);
   gl_Position = projectionMatrix * mvPosition;
 
   vLife = life;
-  vTint = aStyle.w;
+  vSeed = aParams.x;
+  vWobble = sin(uTime * 15.0 + aParams.z * 3.0);
 }
 `;
 
-const MOTE_FRAG = /* glsl */ `
+const FOOT_FLAME_FRAG = /* glsl */ `
 precision highp float;
 
-uniform vec3 uColorA;
-uniform vec3 uColorB;
-uniform float uOpacity;
+uniform vec3 uColorCore;
+uniform vec3 uColorMid;
+uniform vec3 uColorTip;
+uniform float uIntensity;
 
 varying float vLife;
-varying float vTint;
+varying float vSeed;
+varying float vWobble;
 
 void main() {
-  vec2 uv = gl_PointCoord - vec2(0.5);
-  float r2 = dot(uv, uv) * 4.0;
-  if (r2 > 1.0) discard;
+  float h = clamp(1.0 - gl_PointCoord.y, 0.0, 1.0);
+  float flicker = sin(h * 7.5 - vLife * 8.0 + vSeed * 19.0 + vWobble * 0.6) * (0.055 * h);
+  float dx = (gl_PointCoord.x - 0.5 + flicker) * (1.15 + h * 1.95);
+  float dy = (gl_PointCoord.y - 0.62) * 1.45;
+  float d2 = (dx * dx + dy * dy) * 4.0;
+  if (d2 > 1.0) discard;
 
-  float soft = exp(-r2 * 4.2);
-  float fadeIn = smoothstep(0.0, 0.18, vLife);
-  float fadeOut = 1.0 - smoothstep(0.55, 1.0, vLife);
-  vec3 col = mix(uColorA, uColorB, vTint);
-  gl_FragColor = vec4(col, soft * fadeIn * fadeOut * uOpacity);
+  float shape = pow(clamp(1.0 - d2, 0.0, 1.0), 1.65);
+  float coreMask = exp(-d2 * 6.5) * (1.0 - h * 0.55);
+  vec3 col = mix(uColorMid, uColorTip, smoothstep(0.18, 0.92, vLife * 0.65 + h * 0.45));
+  col = mix(col, uColorCore, clamp(coreMask * (1.0 - vLife * 0.6), 0.0, 1.0));
+  col *= uIntensity;
+
+  float fadeIn = smoothstep(0.0, 0.12, vLife);
+  float fadeOut = 1.0 - smoothstep(0.42, 1.0, vLife);
+  float alpha = shape * fadeIn * fadeOut;
+  gl_FragColor = vec4(col, alpha);
 }
 `;
 
@@ -702,49 +718,83 @@ function createArchonAuraEntry(
 function createFrostHorseAuraEntry(api: MonsterAuraApi, unitId: number, disposables: AuraDisposable[]) {
   const { Ji, K7, Bn, On, An } = api;
   const root = new Ji();
-  root.name = `monster-aura-horse-${unitId}`;
+  root.name = `monster-aura-unicorn-${unitId}`;
   root.frustumCulled = false;
 
-  const count = 36;
+  // 蓝焰独角兽四蹄实际落脚坐标（scale 0.62 * qO.monster 1.17 = 0.7254）+ 额角星火锚点
+  const hoofAnchors: Array<[number, number, number]> = [
+    [0.25, 0.04, 0.39],
+    [-0.25, 0.04, 0.39],
+    [0.26, 0.04, -0.77],
+    [-0.26, 0.04, -0.77],
+  ];
+  const perHoof = 26;
+  const hornSparks = 8;
+  const count = hoofAnchors.length * perHoof + hornSparks;
   const rnd = mulberry32(unitId * 523 + 41);
   const pos = new Float32Array(count * 3);
+  const feet = new Float32Array(count * 3);
   const params = new Float32Array(count * 4);
   const style = new Float32Array(count * 4);
-  for (let i = 0; i < count; i++) {
-    params[i * 4] = rnd();
-    params[i * 4 + 1] = 0.28 + rnd() * 0.48;
-    params[i * 4 + 2] = rnd() * TAU;
-    params[i * 4 + 3] = 0.28 + rnd() * 0.34;
 
-    style[i * 4] = 0.12 + rnd() * 0.13;
-    style[i * 4 + 1] = 1.10 + rnd() * 0.70;
-    style[i * 4 + 2] = 0.16 + rnd() * 0.16;
-    style[i * 4 + 3] = rnd();
+  let idx = 0;
+  for (const [fx, fy, fz] of hoofAnchors) {
+    for (let k = 0; k < perHoof; k++) {
+      feet[idx * 3] = fx;
+      feet[idx * 3 + 1] = fy;
+      feet[idx * 3 + 2] = fz;
+      params[idx * 4] = rnd();
+      params[idx * 4 + 1] = 0.02 + rnd() * 0.14;
+      params[idx * 4 + 2] = rnd() * TAU;
+      params[idx * 4 + 3] = 0.72 + rnd() * 0.65;
+      style[idx * 4] = 0.34 + rnd() * 0.24;
+      style[idx * 4 + 1] = 0.42 + rnd() * 0.44;
+      style[idx * 4 + 2] = 0.09 + rnd() * 0.11;
+      style[idx * 4 + 3] = 0;
+      idx++;
+    }
+  }
+  for (let k = 0; k < hornSparks; k++) {
+    feet[idx * 3] = 0;
+    feet[idx * 3 + 1] = 2.02;
+    feet[idx * 3 + 2] = 1.08;
+    params[idx * 4] = rnd();
+    params[idx * 4 + 1] = 0.04 + rnd() * 0.12;
+    params[idx * 4 + 2] = rnd() * TAU;
+    params[idx * 4 + 3] = 0.55 + rnd() * 0.5;
+    style[idx * 4] = 0.20 + rnd() * 0.16;
+    style[idx * 4 + 1] = 0.26 + rnd() * 0.26;
+    style[idx * 4 + 2] = 0.06 + rnd() * 0.08;
+    style[idx * 4 + 3] = 1;
+    idx++;
   }
 
   const geo = new Bn();
   geo.setAttribute('position', new On(pos, 3));
+  geo.setAttribute('aFoot', new On(feet, 3));
   geo.setAttribute('aParams', new On(params, 4));
   geo.setAttribute('aStyle', new On(style, 4));
 
   const uniforms = {
     uTime: { value: 0 },
     uPixelScale: { value: 520 },
-    uColorA: { value: [0.95, 1.25, 1.6] },
-    uColorB: { value: [0.28, 0.92, 1.42] },
-    uOpacity: { value: 0.48 },
+    uMove: { value: 0 },
+    uColorCore: { value: [0.35, 1.15, 2.05] },
+    uColorMid: { value: [0.06, 0.46, 1.85] },
+    uColorTip: { value: [0.04, 0.12, 1.25] },
+    uIntensity: { value: 1.15 },
   };
   const mat = new An({
-    name: 'FrostHorseFrostMotes',
+    name: 'UnicornBlueHoofFlames',
     uniforms,
-    vertexShader: MOTE_VERT,
-    fragmentShader: MOTE_FRAG,
+    vertexShader: FOOT_FLAME_VERT,
+    fragmentShader: FOOT_FLAME_FRAG,
     transparent: true,
     depthWrite: false,
     blending: ADDITIVE_BLENDING,
   });
   const pts = new K7(geo, mat);
-  pts.position.set(0, 0.18, 0.05);
+  pts.position.set(0, 0, 0);
   pts.frustumCulled = false;
   pts.renderOrder = 5;
   root.add(pts);
@@ -755,7 +805,8 @@ function createFrostHorseAuraEntry(api: MonsterAuraApi, unitId: number, disposab
     update(time: number, _dt: number, pixelScale: number, lowQ: boolean, anim?: string) {
       uniforms.uTime.value = time;
       uniforms.uPixelScale.value = pixelScale;
-      uniforms.uOpacity.value = (lowQ ? 0.30 : 0.48) * (anim === 'attack' ? 1.25 : 1.0);
+      uniforms.uMove.value = anim === 'move' ? 1.0 : 0.0;
+      uniforms.uIntensity.value = (lowQ ? 0.70 : 1.15) * (anim === 'attack' ? 1.25 : 1.0);
     },
   };
 }
@@ -766,46 +817,81 @@ function createKuramaChakraEntry(api: MonsterAuraApi, unitId: number, disposable
   root.name = `monster-aura-kurama-${unitId}`;
   root.frustumCulled = false;
 
-  const count = 64;
+  // 九喇嘛四爪实际落脚坐标（scale 0.68 * qO.monster 1.17 = 0.7956）+ 背脊赤焰查克拉锚点
+  const pawAnchors: Array<[number, number, number]> = [
+    [0.40, 0.04, 0.54],
+    [-0.40, 0.04, 0.54],
+    [0.37, 0.04, -0.70],
+    [-0.37, 0.04, -0.70],
+  ];
+  const perPaw = 28;
+  const chakraEmbers = 16;
+  const count = pawAnchors.length * perPaw + chakraEmbers;
   const rnd = mulberry32(unitId * 811 + 29);
   const pos = new Float32Array(count * 3);
+  const feet = new Float32Array(count * 3);
   const params = new Float32Array(count * 4);
   const style = new Float32Array(count * 4);
-  for (let i = 0; i < count; i++) {
-    params[i * 4] = rnd();
-    params[i * 4 + 1] = 0.34 + rnd() * 0.56;
-    params[i * 4 + 2] = rnd() * TAU;
-    params[i * 4 + 3] = 0.45 + rnd() * 0.55;
 
-    style[i * 4] = 0.12 + rnd() * 0.15;
-    style[i * 4 + 1] = 1.05 + rnd() * 0.85;
-    style[i * 4 + 2] = 0.20 + rnd() * 0.20;
-    style[i * 4 + 3] = rnd();
+  let idx = 0;
+  for (const [fx, fy, fz] of pawAnchors) {
+    for (let k = 0; k < perPaw; k++) {
+      feet[idx * 3] = fx;
+      feet[idx * 3 + 1] = fy;
+      feet[idx * 3 + 2] = fz;
+      params[idx * 4] = rnd();
+      params[idx * 4 + 1] = 0.03 + rnd() * 0.17;
+      params[idx * 4 + 2] = rnd() * TAU;
+      params[idx * 4 + 3] = 0.75 + rnd() * 0.68;
+      style[idx * 4] = 0.36 + rnd() * 0.24;
+      style[idx * 4 + 1] = 0.44 + rnd() * 0.46;
+      style[idx * 4 + 2] = 0.09 + rnd() * 0.12;
+      style[idx * 4 + 3] = 0;
+      idx++;
+    }
+  }
+  for (let k = 0; k < chakraEmbers; k++) {
+    feet[idx * 3] = 0;
+    feet[idx * 3 + 1] = 0.52;
+    feet[idx * 3 + 2] = -0.32;
+    params[idx * 4] = rnd();
+    params[idx * 4 + 1] = 0.22 + rnd() * 0.42;
+    params[idx * 4 + 2] = rnd() * TAU;
+    params[idx * 4 + 3] = 0.55 + rnd() * 0.55;
+    style[idx * 4] = 0.20 + rnd() * 0.18;
+    style[idx * 4 + 1] = 0.9 + rnd() * 0.75;
+    style[idx * 4 + 2] = 0.18 + rnd() * 0.18;
+    style[idx * 4 + 3] = 1;
+    idx++;
   }
 
   const geo = new Bn();
   geo.setAttribute('position', new On(pos, 3));
+  geo.setAttribute('aFoot', new On(feet, 3));
   geo.setAttribute('aParams', new On(params, 4));
   geo.setAttribute('aStyle', new On(style, 4));
 
   const uniforms = {
     uTime: { value: 0 },
     uPixelScale: { value: 520 },
-    uColorA: { value: [1.65, 0.34, 0.04] },
-    uColorB: { value: [1.45, 0.08, 0.02] },
-    uOpacity: { value: 0.48 },
+    uMove: { value: 0 },
+    // 严格低绿低蓝纯正赤红烈焰，防止 AgX 色调映射泛粉泛黄
+    uColorCore: { value: [1.65, 0.08, 0.02] },
+    uColorMid: { value: [1.35, 0.02, 0.01] },
+    uColorTip: { value: [0.85, 0.005, 0.03] },
+    uIntensity: { value: 1.15 },
   };
   const mat = new An({
-    name: 'KuramaChakraFlames',
+    name: 'KuramaRedPawFlames',
     uniforms,
-    vertexShader: MOTE_VERT,
-    fragmentShader: MOTE_FRAG,
+    vertexShader: FOOT_FLAME_VERT,
+    fragmentShader: FOOT_FLAME_FRAG,
     transparent: true,
     depthWrite: false,
     blending: ADDITIVE_BLENDING,
   });
   const pts = new K7(geo, mat);
-  pts.position.set(0, 0.40, -0.20);
+  pts.position.set(0, 0, 0);
   pts.frustumCulled = false;
   pts.renderOrder = 5;
   root.add(pts);
@@ -816,7 +902,8 @@ function createKuramaChakraEntry(api: MonsterAuraApi, unitId: number, disposable
     update(time: number, _dt: number, pixelScale: number, lowQ: boolean, anim?: string) {
       uniforms.uTime.value = time;
       uniforms.uPixelScale.value = pixelScale;
-      uniforms.uOpacity.value = (lowQ ? 0.30 : 0.48) * (anim === 'attack' ? 1.25 : 1.0);
+      uniforms.uMove.value = anim === 'move' ? 1.0 : 0.0;
+      uniforms.uIntensity.value = (lowQ ? 0.72 : 1.15) * (anim === 'attack' ? 1.25 : 1.0);
     },
   };
 }

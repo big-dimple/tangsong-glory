@@ -3,8 +3,8 @@
  *
  *   1. frost_golem -> 执政官 · Archon（星际争霸白球 · 蓝 Buff）：大体型深靛星灵战躯 + 幽能背翼 + 外展双爪
  *   2. ember_golem -> 暗黑执政官 · Dark Archon（星际争霸红球 · 红 Buff）：大体型黑曜暗红魔躯 + 腥红炽瞳 + 暗金锐甲
- *   3. mossback    -> 九喇嘛 · 九尾妖狐（小野怪）：紧致丝质皮毛 + 躯干一体化无缝四肢 + 9 条锯齿烈焰妖尾
- *   4. glimwing    -> 霜鬃天马（双人小野怪）：雪白冰蓝小骏马 + 盛唐青金鞍甲 + 躯干一体化无缝四蹄
+ *   3. mossback    -> 九喇嘛 · 九尾妖狐（小野怪）：紧致丝质皮毛 + 躯干一体化无缝四肢 + 四爪脚踏赤焰 + 9 条锯齿烈焰妖尾
+ *   4. glimwing    -> 蓝焰独角兽（双人小野怪）：宝蓝苍焰骏马 + 螺旋晶角 + 蓝焰鬃尾 + 躯干一体化无缝四蹄脚踏蓝焰
  */
 
 import type {
@@ -597,6 +597,18 @@ export function buildKuramaMonster(api: MonsterEngineApi): MonsterDef {
     for (let c = -1; c <= 1; c++) {
       m.g(pt(fx + c * 0.062, 0.075, fz + 0.23, 72, c * 14, 0), () => m.crystal(0.023, 0.16, 4, 0.3, 0.2));
     }
+    // 四爪脚踏炽红烈焰火环与舔舐火舌（低绿蓝通道，防止 AgX 高光泛粉）
+    m.paint(0xb80804, { c2: 0xef1c04, glow: 0.48, glow2: 0.78, mat: K.crystal, line: 0 });
+    m.g(pt(fx, 0.045, fz + 0.04, 90, 0, 0), () => m.torus(0.185, 0.04, 0.026, 10, 4));
+    for (let f = 0; f < 5; f++) {
+      const ang = (f / 5) * Math.PI * 2 + 0.3;
+      const ox = fx + Math.cos(ang) * 0.16;
+      const oz = fz + 0.04 + Math.sin(ang) * 0.16;
+      m.paint(0xb80804, { c2: 0xef1c04, glow: 0.44, glow2: 0.82, mat: K.crystal, line: 0 });
+      m.g(pt(ox, 0.08, oz, -22 + Math.sin(ang) * 14, 0, -Math.cos(ang) * 20), () => {
+        m.crystal(0.055, 0.40 + (f % 2) * 0.14, 4, 0.3, 0.18);
+      });
+    }
   }
 
   // 4. 九条带锯齿烈焰毛刺的 S 弯妖狐大尾
@@ -747,9 +759,9 @@ export function buildKuramaMonster(api: MonsterEngineApi): MonsterDef {
 }
 
 /**
- * 霜鬃天马 · 双人小野怪 (glimwing):
- *   雪白与冰蓝丝质马匹毛发 + 昂扬弓颈唐马额甲 + 冰蓝霜鬃与垂尾 + 盛唐青金马鞍 +
- *   随胸/腰脊骨一起 Di 蒙皮并深嵌躯干的四蹄（零断裂穿帮，绝对马相）
+ * 蓝焰独角兽 · 双人小野怪 (glimwing):
+ *   湛蓝苍焰马匹毛发 + 额顶螺旋发光晶角 + 电光蓝焰鬃尾 + 深蓝星纹鞍饰 +
+ *   随胸/腰脊骨一起 Di 蒙皮并深嵌躯干的四蹄（四蹄脚踏蓝色火焰，绝无断裂穿帮）
  */
 export function buildCelestialHorseMonster(api: MonsterEngineApi): MonsterDef {
   const { Lm, Ls, K, En, pt, Di, Ds, _a, V1, Im, Jo, origMonsters } = api;
@@ -787,14 +799,16 @@ export function buildCelestialHorseMonster(api: MonsterEngineApi): MonsterDef {
   const tail1 = rig.add('hTail1', tail0, 0, 1.18, -1.78);
   const tail2 = rig.add('hTail2', tail1, 0, 0.68, -1.90);
 
-  const COAT_WHITE = 0xf2f6fa;
-  const COAT_SILVER = 0x9ec6dc;
-  const COAT_DEEP = 0x52809e;
-  const MANE_ICE = 0x2284d4;
-  const MANE_TIP = 0x68e2ff;
-  const ROYAL_BLUE = 0x1e4c72;
-  const GOLD_TRIM = 0xe4b654;
-  const HOOF_DARK = 0x1d2d3d;
+  const COAT_TOP = 0x4ca8ff;
+  const COAT_MID = 0x1b52b4;
+  const COAT_DEEP = 0x0b1f48;
+  const FLAME_BLUE = 0x1688ff;
+  const FLAME_CYAN = 0x9cf8ff;
+  const HORN_BASE = 0x48d0ff;
+  const HORN_TIP = 0xf0feff;
+  const ARMOR_DARK = 0x0e244c;
+  const GOLD_TRIM = 0xd8b45c;
+  const HOOF_DARK = 0x101c30;
 
   const furOpts = {
     mat: K.fur ?? K.leather,
@@ -807,11 +821,12 @@ export function buildCelestialHorseMonster(api: MonsterEngineApi): MonsterDef {
   const m = new Ls();
   m.crease = 64;
 
-  // 1. 健美马躯（pelvis <-> chest 多骨骼柔顺蒙皮，深胸宽臀收腰）
+  // 1. 健美蓝焰马躯（pelvis <-> chest 多骨骼柔顺蒙皮，深胸宽臀收腰）
   const spineBind = Di(rig, [lm.pelvis, lm.chest], 1.15);
-  m.bind(spineBind).paint(COAT_WHITE, {
-    c2: COAT_SILVER,
-    by: (_x: number, y: number, z: number) => clamp01((1.62 - y) * 1.4 - z * 0.18),
+  m.bind(spineBind).paint(COAT_TOP, {
+    c2: COAT_MID,
+    glow: 0.04,
+    by: (_x: number, y: number, z: number) => clamp01((1.66 - y) * 1.35 - z * 0.16),
     ...furOpts,
   });
   m.tube(
@@ -826,10 +841,11 @@ export function buildCelestialHorseMonster(api: MonsterEngineApi): MonsterDef {
     { seg: 16, crease: 66 },
   );
 
-  // 2. 昂扬弓颈与飘逸冰蓝长鬃
+  // 2. 昂扬弓颈与炽燃蓝焰长鬃
   const neckBind = Di(rig, [lm.chest, ...lm.neck, lm.head], 0.58);
-  m.bind(neckBind).paint(COAT_WHITE, {
-    c2: COAT_SILVER,
+  m.bind(neckBind).paint(COAT_TOP, {
+    c2: COAT_MID,
+    glow: 0.04,
     by: (_x: number, y: number) => clamp01((2.25 - y) * 0.9),
     ...furOpts,
   });
@@ -843,27 +859,29 @@ export function buildCelestialHorseMonster(api: MonsterEngineApi): MonsterDef {
     { seg: 14, crease: 62 },
   );
 
-  // 颈脊连排飘逸冰蓝霜鬃（8 缕错落后飘，既有唐马剪影又有蓝Buff奇幻灵气）
-  m.bind(neckBind).paint(MANE_ICE, {
-    c2: MANE_TIP,
-    glow: 0.12,
-    glow2: 0.36,
-    ...furOpts,
+  // 颈脊连排飘逸电光蓝焰长鬃（9 缕舔舐幽蓝火焰后飘）
+  m.bind(neckBind).paint(FLAME_BLUE, {
+    c2: FLAME_CYAN,
+    glow: 0.52,
+    glow2: 1.2,
+    mat: K.crystal,
+    line: 0,
   });
-  for (let i = 0; i < 8; i++) {
-    const u = i / 7;
+  for (let i = 0; i < 9; i++) {
+    const u = i / 8;
     const mx = Math.sin(i * 1.4) * 0.025;
-    const my = 2.66 - u * 0.92;
-    const mz = 1.24 - u * 0.62;
+    const my = 2.66 - u * 0.96;
+    const mz = 1.24 - u * 0.64;
     m.g(pt(mx, my, mz, -56 - u * 18, Math.sin(i) * 8, 0), () => {
-      m.crystal(0.068 + Math.sin(u * Math.PI) * 0.028, 0.36 + Math.sin(u * Math.PI) * 0.16, 5, 0.32, 0.18);
+      m.crystal(0.072 + Math.sin(u * Math.PI) * 0.03, 0.38 + Math.sin(u * Math.PI) * 0.18, 5, 0.32, 0.18);
     });
   }
 
-  // 3. 隽秀骏马头颅（修长平直马吻 + 马耳 + 鎏金天青马面额甲 + 冰蓝双瞳）
+  // 3. 隽秀独角兽头颅（湛蓝毛皮 + 螺旋晶角 + 马耳 + 炽亮冰青双瞳）
   m.bone(lm.head);
-  m.paint(COAT_WHITE, {
-    c2: COAT_SILVER,
+  m.paint(COAT_TOP, {
+    c2: COAT_MID,
+    glow: 0.04,
     by: (_x: number, y: number, z: number) => clamp01((z - 1.45) * 1.4 - (y - 2.5) * 0.5),
     ...furOpts,
   });
@@ -877,32 +895,46 @@ export function buildCelestialHorseMonster(api: MonsterEngineApi): MonsterDef {
     ],
     { seg: 12, crease: 52 },
   );
-  // 唇鼻暗青绒吻与双鼻孔
+  // 唇鼻暗宝蓝绒吻与双鼻孔
   m.paint(COAT_DEEP, { gloss: 0.3, mat: K.leather });
   m.ball(0, 2.27, 2.05, 0.088, 0.078, 0.075, 0, 1);
   for (const side of [1, -1]) {
-    m.paint(0x182430, { mat: K.leather, line: 0 });
+    m.paint(0x091326, { mat: K.leather, line: 0 });
     m.ball(side * 0.055, 2.30, 2.08, 0.02, 0.018, 0.016, 0, 1);
   }
 
-  // 额前鎏金天青唐马护额与前额霜鬃
-  m.paint(GOLD_TRIM, { c2: 0xfff0b2, gloss: 0.9, mat: K.metal });
-  m.g(pt(0, 2.54, 1.66, 48, 0, 0), () => {
-    m.box(0, 0, 0, 0.13, 0.34, 0.04, 0.015);
+  // 独角兽螺旋晶角（自额心挺拔昂起，确保俯视与侧视均清晰锐利）
+  m.g(pt(0, 2.66, 1.56, 22, 0, 0), () => {
+    m.paint(GOLD_TRIM, { c2: 0xfff0b2, gloss: 0.9, mat: K.metal });
+    m.g(pt(0, 0.01, 0, 90, 0, 0), () => m.torus(0.08, 0.02, 0.018, 12, 4));
+    m.paint(HORN_BASE, { c2: HORN_TIP, glow: 0.85, glow2: 1.6, gloss: 1, mat: K.crystal, line: 0 });
+    m.lathe(
+      [
+        [0.0, 0.078, 0.078],
+        [0.20, 0.064, 0.064],
+        [0.42, 0.048, 0.048],
+        [0.68, 0.030, 0.030],
+        [0.94, 0.005, 0.005],
+      ],
+      {
+        seg: 12,
+        crease: 42,
+        shape: (ang: number, idx: number) => 1 + 0.18 * Math.sin(ang * 3 + idx * 1.15),
+      },
+    );
   });
-  m.paint(0x7af0ff, { c2: 0xffffff, glow: 0.85, mat: K.crystal, line: 0 });
-  m.ball(0, 2.63, 1.59, 0.042, 0.056, 0.036, 0, 1);
-  m.paint(MANE_ICE, { c2: MANE_TIP, glow: 0.24, mat: K.crystal });
-  m.g(pt(0, 2.74, 1.48, 32, 0, 0), () => m.crystal(0.055, 0.26, 5, 0.35, 0.2));
+  // 额心蓝焰晶石
+  m.paint(0x8cf6ff, { c2: 0xffffff, glow: 0.95, mat: K.crystal, line: 0 });
+  m.ball(0, 2.58, 1.66, 0.042, 0.052, 0.036, 0, 1);
 
-  // 冰蓝亮瞳 + 警觉前指尖马耳（绝非鹿角）
+  // 冰青亮瞳 + 警觉前指尖马耳
   for (const side of [1, -1]) {
-    m.paint(0x74f2ff, { glow: 1.25, gloss: 1, mat: K.crystal, line: 0 });
+    m.paint(0x8cf8ff, { glow: 1.35, gloss: 1, mat: K.crystal, line: 0 });
     m.ball(side * 0.155, 2.58, 1.62, 0.034, 0.036, 0.034, 0, 1);
     const earBone = side > 0 ? earL : earR;
     m.bone(earBone);
     m.g(pt(side * 0.135, 2.74, 1.38, 14, side * 12, side * -12), () => {
-      m.paint(COAT_WHITE, { c2: COAT_SILVER, ...furOpts });
+      m.paint(COAT_TOP, { c2: COAT_MID, glow: 0.04, ...furOpts });
       m.lathe(
         [
           [0, 0.056, 0.042],
@@ -911,18 +943,18 @@ export function buildCelestialHorseMonster(api: MonsterEngineApi): MonsterDef {
         ],
         { seg: 8, crease: 36 },
       );
-      m.paint(MANE_ICE, { gloss: 0.2, mat: K.leather });
+      m.paint(FLAME_BLUE, { c2: FLAME_CYAN, glow: 0.45, mat: K.crystal, line: 0 });
       m.ball(0, 0.1, 0.025, 0.022, 0.058, 0.016, 0, 1);
     });
   }
 
-  // 4. 盛唐宝蓝鎏金鞍鞯（沿马背 Z 轴水平包裹马腹）与胸前灵玉佩饰
+  // 4. 深海暗蓝流焰鞍甲（沿马背 Z 轴水平包裹马腹）与胸前蓝焰晶徽
   m.bone(lm.chest);
-  m.paint(ROYAL_BLUE, {
-    c2: 0x102a42,
-    gloss: 0.24,
+  m.paint(ARMOR_DARK, {
+    c2: 0x081632,
+    gloss: 0.28,
     grain: 0.04,
-    mat: K.cloth,
+    mat: K.metal,
     by: (_x: number, y: number) => clamp01((1.72 - y) * 1.4),
   });
   m.g(pt(0, 1.56, -0.18, 90, 0, 0), () => {
@@ -937,21 +969,21 @@ export function buildCelestialHorseMonster(api: MonsterEngineApi): MonsterDef {
         crease: 44,
       },
     );
-    m.paint(GOLD_TRIM, { c2: 0xfff0b2, gloss: 0.88, mat: K.metal });
+    m.paint(0x48d4ff, { c2: FLAME_CYAN, glow: 0.55, gloss: 0.9, mat: K.crystal, line: 0 });
     m.g(pt(0, -0.34, 0, 90, 0, 0), () => m.torus(0.47, 0.02, 0.018, 18, 4));
     m.g(pt(0, 0.30, 0, 90, 0, 0), () => m.torus(0.48, 0.02, 0.018, 18, 4));
   });
-  // 金边胸带与心口太阴冰蓝玉珠
-  m.paint(GOLD_TRIM, { c2: 0xfff0b2, gloss: 0.88, mat: K.metal });
+  // 蓝焰胸带与心口苍蓝火晶
+  m.paint(0x48d4ff, { c2: FLAME_CYAN, glow: 0.55, gloss: 0.9, mat: K.crystal, line: 0 });
   m.g(pt(0, 1.66, 0.54, 62, 0, 0), () => m.torus(0.42, 0.026, 0.022, 18, 5, { crease: 26 }));
-  m.paint(0x88f4ff, { c2: 0xffffff, glow: 0.9, gloss: 1, mat: K.crystal, line: 0 });
+  m.paint(FLAME_CYAN, { c2: 0xffffff, glow: 1.05, gloss: 1, mat: K.crystal, line: 0 });
   m.ball(0, 1.64, 0.92, 0.088, 0.088, 0.056, 0, 1);
 
-  // 5. 四条修长健硕马腿（随胸/腰脊骨一起 Di 蒙皮 + cap0 封口 + 腿根深埋躯干内部，绝不脱离）
+  // 5. 四条修长健硕马腿（随胸/腰脊骨一起 Di 蒙皮 + cap0 封口 + 四蹄脚踏蓝色火焰）
   for (const leg of lm.legs) {
     const legBind = Di(rig, [leg.front ? lm.chest : lm.pelvis, leg.upper, leg.lower, leg.foot], 0.56);
-    m.bind(legBind).paint(COAT_WHITE, {
-      c2: COAT_SILVER,
+    m.bind(legBind).paint(COAT_MID, {
+      c2: COAT_DEEP,
       by: (_x: number, y: number) => clamp01((1.35 - y) * 0.95),
       ...furOpts,
     });
@@ -981,16 +1013,16 @@ export function buildCelestialHorseMonster(api: MonsterEngineApi): MonsterDef {
       );
     }
 
-    // 腕踝后挑冰晶距毛
-    m.bone(leg.lower).paint(MANE_ICE, { c2: MANE_TIP, glow: 0.18, glow2: 0.45, gloss: 0.9, mat: K.crystal });
+    // 腕踝后挑炽燃蓝焰距毛
+    m.bone(leg.lower).paint(FLAME_BLUE, { c2: FLAME_CYAN, glow: 0.55, glow2: 1.25, gloss: 0.9, mat: K.crystal, line: 0 });
     for (let k = 0; k < 2; k++) {
-      m.g(pt(leg.rx, 0.30 - k * 0.05, leg.rz - 0.06, -34, 0, leg.side * 8), () => {
-        m.crystal(0.042, 0.24 - k * 0.05, 4, 0.4, 0.18);
+      m.g(pt(leg.rx, 0.32 - k * 0.05, leg.rz - 0.06, -34, 0, leg.side * 8), () => {
+        m.crystal(0.048, 0.28 - k * 0.05, 4, 0.4, 0.18);
       });
     }
 
-    // 坚硬马蹄
-    m.bone(leg.foot).paint(HOOF_DARK, { c2: 0x3b5870, gloss: 0.62, mat: K.metal });
+    // 坚硬马蹄 + 蹄底蓝焰火环 + 5 簇缠绕蹄踝升腾的 3D 蓝色火舌
+    m.bone(leg.foot).paint(HOOF_DARK, { c2: 0x264878, gloss: 0.62, mat: K.metal });
     m.lathe(
       [
         [0, 0.115, 0.138, leg.rx, leg.rz + 0.032],
@@ -999,16 +1031,28 @@ export function buildCelestialHorseMonster(api: MonsterEngineApi): MonsterDef {
       ],
       { seg: 10, crease: 28 },
     );
+    m.paint(FLAME_BLUE, { c2: FLAME_CYAN, glow: 0.85, glow2: 1.4, mat: K.crystal, line: 0 });
+    m.g(pt(leg.rx, 0.045, leg.rz + 0.02, 90, 0, 0), () => m.torus(0.145, 0.036, 0.024, 10, 4));
+    for (let f = 0; f < 5; f++) {
+      const ang = (f / 5) * Math.PI * 2 + 0.25;
+      const ox = leg.rx + Math.cos(ang) * 0.125;
+      const oz = leg.rz + 0.02 + Math.sin(ang) * 0.125;
+      m.paint(FLAME_BLUE, { c2: FLAME_CYAN, glow: 0.72, glow2: 1.4, mat: K.crystal, line: 0 });
+      m.g(pt(ox, 0.07, oz, -18 + Math.sin(ang) * 14, 0, -Math.cos(ang) * 18), () => {
+        m.crystal(0.044, 0.3 + (f % 2) * 0.11, 4, 0.3, 0.18);
+      });
+    }
   }
 
-  // 6. 飘逸冰蓝雪白三骨长马尾（尾根高拱如虹，末梢拂踝）
+  // 6. 飘逸苍蓝烈焰三骨长马尾（尾根高拱如虹，末梢拂踝）
   const tailBind = Di(rig, [tail0, tail1, tail2], 0.55);
-  m.bind(tailBind).paint(COAT_WHITE, {
-    c2: MANE_ICE,
-    glow: 0.08,
-    glow2: 0.28,
+  m.bind(tailBind).paint(FLAME_BLUE, {
+    c2: FLAME_CYAN,
+    glow: 0.42,
+    glow2: 1.05,
     by: (_x: number, y: number) => clamp01((1.6 - y) * 1.15),
-    ...furOpts,
+    mat: K.crystal,
+    line: 0,
   });
   m.tube(
     [

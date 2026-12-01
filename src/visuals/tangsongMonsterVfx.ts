@@ -209,20 +209,20 @@ export function playMonsterAttackVfx(
       }
 
       case 'glimwing': {
-        // 霜鬃天马（双人小野怪）：「踏霜奔雷」——紧凑前蹄霜斩 + 寒霜溅射
-        const lunarWhite = Lt(0xf2fbff);
-        const jadeCyan = Lt(0x66e8ff);
-        const deepIce = Lt(0x18425e);
+        // 蓝焰独角兽（双人小野怪）：「蓝焰独角突刺」——前蹄电蓝焰弧 + 苍蓝烈焰四溅
+        const flameCore = Lt(0x8cf4ff);
+        const flameBlue = Lt(0x1678ff);
+        const deepBlue = Lt(0x0b204c);
         const sx = ux + dirX * (rad * 0.62);
         const sy = uy + h * 0.54;
         const sz = uz + dirZ * (rad * 0.62);
-        const slash1 = qo(kit, sx, sy, sz, facing, rad * 1.15 + 0.65, 0.2, jadeCyan, 2.05, 0.44, true, 0.92);
+        const slash1 = qo(kit, sx, sy, sz, facing, rad * 1.15 + 0.65, 0.2, flameBlue, 2.1, 0.44, true, 0.92);
         slash1.k = 0.8;
-        bn(kit, tx, tz, 1.9, 0.32, jadeCyan, 1.45, 0.2, 0.28);
-        kit.decals.add(Xt.sigil, tx, tz, 1.65, 0.62).params(3, 0.2).color(jadeCyan, 1.35, 0.88).under(deepIce, 0.36);
-        vs(kit, tx, ty, tz, 1.25, lunarWhite, jadeCyan, dirX, dirZ, 4, 0.15, 4);
-        spawnBurst(kit, Mt.frost, lunarWhite, jadeCyan, 8, tx, ty, tz, 0.52, 2.8, [0.7, 2.0], [0.34, 0.6], [0.15, 0.26]);
-        kit.light(tx, tz, ty, jadeCyan, 1.65, 4.6, 0.2);
+        bn(kit, tx, tz, 1.9, 0.32, flameBlue, 1.5, 0.2, 0.28);
+        kit.decals.add(Xt.sigil, tx, tz, 1.65, 0.62).params(3, 0.2).color(flameBlue, 1.4, 0.9).under(deepBlue, 0.38);
+        vs(kit, tx, ty, tz, 1.25, flameCore, flameBlue, dirX, dirZ, 4, 0.15, 4);
+        spawnBurst(kit, Mt.flame, flameCore, flameBlue, 10, tx, ty, tz, 0.52, 2.8, [0.9, 2.2], [0.34, 0.6], [0.18, 0.3]);
+        kit.light(tx, tz, ty, flameBlue, 1.75, 4.8, 0.2);
         break;
       }
 
