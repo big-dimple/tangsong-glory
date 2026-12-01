@@ -1,10 +1,10 @@
 /**
- * tangsongMonsterAuras.ts — 4 大主力野怪实时 WebGL2 GPU 粒子风暴与灵气引擎
+ * tangsongMonsterAuras.ts — 4 大野怪实时 WebGL2 GPU 体积粒子球风暴与灵气引擎
  *
- *   1. glimwing    （执政官 · 白球）：通透白蓝与星灵紫交织的高速粒子漩涡 + 暗青衬底衬托内部暗影战躯 + 细锐电弧
- *   2. mossback    （暗黑执政官 · 红球）：低绿通道高饱和纯正猩红（防止 AgX 偏黄偏粉）深渊粒子风暴 + 暗影红瞳星灵剪影 + 赤电弧
- *   3. frost_golem （霜鬃天马 · 蓝 Buff）：环绕马蹄与冰蓝霜鬃升腾的雪白冰蓝灵气微粒
- *   4. ember_golem （九喇嘛 · 红 Buff）：脊背与九尾上涌的赤橙尾兽查克拉烈焰星火
+ *   1. frost_golem （执政官 · 白球 · 蓝 Buff）：无外框圆线、纯 3D 体积沸腾等离子云团 + 560 颗无序高频粒子群与溢出火星 + 裂空径向电弧
+ *   2. ember_golem （暗黑执政官 · 红球 · 红 Buff）：低绿通道防 AgX 偏黄偏粉的深红体积等离子云 + 560 颗猩红混乱粒子流 + 溢出赤星火
+ *   3. glimwing    （霜鬃天马 · 双人小野怪）：小体型紧凑升腾雪白冰蓝霜雾微粒
+ *   4. mossback    （九喇嘛 · 小野怪）：小体型紧致九尾赤橙查克拉火灵星火
  */
 
 export interface MonsterAuraApi {
@@ -87,7 +87,6 @@ export interface AuraUnitQueryLike {
   getPosition(id: number, out: { x: number; y: number; z: number }): boolean;
 }
 
-const NORMAL_BLENDING = 1;
 const ADDITIVE_BLENDING = 2;
 const TAU = Math.PI * 2;
 
@@ -102,138 +101,96 @@ function mulberry32(seed: number) {
   };
 }
 
-function createRadialGlowTexture(
-  Z7: MonsterAuraApi['Z7'],
-  stops: Array<[number, string]>,
-): AuraDisposable & { needsUpdate: boolean; dispose(): void } {
-  const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 128;
-  const g = c.getContext('2d');
-  if (g) {
-    const grd = g.createRadialGradient(64, 64, 2, 64, 64, 64);
-    for (const [offset, color] of stops) grd.addColorStop(offset, color);
-    g.fillStyle = grd;
-    g.fillRect(0, 0, 128, 128);
-  }
-  const tex = new Z7(c);
-  tex.needsUpdate = true;
-  return tex;
-}
-
-const PLASMA_SHELL_VERT = /* glsl */ `
-varying vec3 vObjPos;
-varying vec3 vWorldNormal;
-varying vec3 vViewPos;
-
-void main() {
-  vObjPos = position;
-  vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-  vViewPos = -mvPos.xyz;
-  vWorldNormal = normalize(normalMatrix * normal);
-  gl_Position = projectionMatrix * mvPos;
-}
-`;
-
-const PLASMA_SHELL_FRAG = /* glsl */ `
-precision highp float;
+// ── 第 1 层：3D 体积沸腾等离子云团（无外框球壳、无平坦圆片边界，在立体球内部翻涌叠光） ──
+const ARCHON_CLOUD_VERT = /* glsl */ `
+attribute vec4 aCloud; // (r, theta, phi, speed)
+attribute vec4 aMeta;  // (size, seed, mixVal, phase)
 
 uniform float uTime;
-uniform float uSpeed;
-uniform float uRimPow;
-uniform float uCenterAlpha;
-uniform float uIntensity;
-uniform vec3 uCoreColor;
-uniform vec3 uMidColor;
-uniform vec3 uHotColor;
+uniform float uPixelScale;
+uniform float uLowQ;
 
-varying vec3 vObjPos;
-varying vec3 vWorldNormal;
-varying vec3 vViewPos;
-
-float hash31(vec3 p) {
-  p = fract(p * 0.1031);
-  p += dot(p, p.zyx + 31.32);
-  return fract((p.x + p.y) * p.z);
-}
-
-float noise3(vec3 p) {
-  vec3 i = floor(p);
-  vec3 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  float n000 = hash31(i + vec3(0.0, 0.0, 0.0));
-  float n100 = hash31(i + vec3(1.0, 0.0, 0.0));
-  float n010 = hash31(i + vec3(0.0, 1.0, 0.0));
-  float n110 = hash31(i + vec3(1.0, 1.0, 0.0));
-  float n001 = hash31(i + vec3(0.0, 0.0, 1.0));
-  float n101 = hash31(i + vec3(1.0, 0.0, 1.0));
-  float n011 = hash31(i + vec3(0.0, 1.0, 1.0));
-  float n111 = hash31(i + vec3(1.0, 1.0, 1.0));
-  float nx00 = mix(n000, n100, f.x);
-  float nx10 = mix(n010, n110, f.x);
-  float nx01 = mix(n001, n101, f.x);
-  float nx11 = mix(n011, n111, f.x);
-  float nxy0 = mix(nx00, nx10, f.y);
-  float nxy1 = mix(nx01, nx11, f.y);
-  return mix(nxy0, nxy1, f.z);
-}
-
-float fbm3(vec3 p) {
-  float s = 0.0;
-  float a = 0.52;
-  for (int i = 0; i < 3; i++) {
-    s += a * noise3(p);
-    p = p * 2.07 + vec3(13.1, 7.7, 19.3);
-    a *= 0.5;
-  }
-  return s;
-}
-
-vec3 rotY(vec3 p, float ang) {
-  float c = cos(ang);
-  float s = sin(ang);
-  return vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z);
-}
-
-vec3 rotX(vec3 p, float ang) {
-  float c = cos(ang);
-  float s = sin(ang);
-  return vec3(p.x, c * p.y - s * p.z, s * p.y + c * p.z);
-}
+varying float vAlpha;
+varying float vMix;
+varying float vSeed;
+varying float vSpin;
 
 void main() {
-  vec3 N = normalize(vWorldNormal);
-  vec3 V = normalize(vViewPos);
-  float ndv = abs(dot(N, V));
-  float rim = pow(clamp(1.0 - ndv, 0.0, 1.0), uRimPow);
+  float r = aCloud.x;
+  float th0 = aCloud.y;
+  float ph0 = aCloud.z;
+  float spd = aCloud.w;
+  float seed = aMeta.y;
+  float phase = aMeta.w;
 
-  float t = uTime * uSpeed;
-  vec3 pA = rotY(vObjPos, t * 1.15);
-  vec3 pB = rotX(rotY(vObjPos, -t * 1.45), t * 0.82);
+  float t = uTime;
+  float th = th0 + t * spd + sin(t * (1.7 + seed * 1.4) + phase) * 0.42;
+  float ph = ph0 + cos(t * (1.35 + seed * 1.1) + th0 * 2.0) * 0.34;
+  float cp = cos(ph);
+  vec3 dir = vec3(cos(th) * cp, sin(ph), sin(th) * cp);
 
-  float n1 = fbm3(pA * 3.4 + vec3(0.0, -t * 0.9, t * 0.5));
-  float n2 = fbm3(pB * 4.8 + vec3(t * 0.7, t * 0.4, -t * 0.8));
-  float swirl = clamp(n1 * 0.56 + n2 * 0.44, 0.0, 1.0);
+  // 三频耦合混沌涡旋偏移：云团随时间在球体内部剧烈翻滚波动
+  vec3 drift = vec3(
+    sin(t * 2.7 + seed * 19.3 + dir.y * 2.6),
+    cos(t * 3.1 + seed * 27.1 + dir.x * 2.4),
+    sin(t * 2.3 + seed * 33.7 + dir.z * 2.8)
+  ) * (r * 0.22);
 
-  // 高频锐利电弧丝纹（边缘清晰可读，中心保持高度透明露出身躯）
-  float arcA = pow(clamp(1.0 - abs(n1 * 2.0 - 1.0), 0.0, 1.0), 7.5);
-  float arcB = pow(clamp(1.0 - abs(n2 * 2.0 - 1.0), 0.0, 1.0), 8.5);
-  float lightning = clamp(arcA * 0.85 + arcB * 0.95, 0.0, 1.0);
+  float breathe = 1.0 + 0.12 * sin(t * 4.8 + seed * 41.0 + dir.y * 2.5);
+  vec3 pos = dir * (r * breathe) + drift;
 
-  float shellMask = mix(uCenterAlpha, 1.0, smoothstep(0.28, 0.95, rim));
-  float energy = shellMask * (0.28 + 0.72 * swirl + 1.15 * lightning);
+  vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+  float dist = max(1.4, -mvPosition.z);
+  float qScale = mix(1.0, 0.85, uLowQ);
+  float sizeJitter = 0.84 + 0.28 * sin(t * 5.2 + seed * 29.0);
+  gl_PointSize = clamp((aMeta.x * sizeJitter * qScale) * uPixelScale / dist, 6.0, 44.0);
+  gl_Position = projectionMatrix * mvPosition;
 
-  vec3 col = mix(uCoreColor, uMidColor, smoothstep(0.32, 0.78, n2));
-  col = mix(col, uHotColor, clamp(lightning * 0.9 + rim * 0.25, 0.0, 1.0));
-  col *= uIntensity * (0.42 + 0.85 * rim + 0.75 * lightning);
-
-  float alpha = clamp(energy * 0.68, 0.0, 0.76);
-  gl_FragColor = vec4(col, alpha);
+  vAlpha = 0.62 + 0.38 * sin(t * 4.1 + seed * 53.0);
+  vMix = aMeta.z;
+  vSeed = seed;
+  vSpin = t * (spd * 0.75 + 0.45) + phase;
 }
 `;
 
-const ARCHON_PARTICLES_VERT = /* glsl */ `
-attribute vec4 aOrbit; // (radius, theta0, inclPhi, speed)
+const ARCHON_CLOUD_FRAG = /* glsl */ `
+precision highp float;
+
+uniform vec3 uColorA;
+uniform vec3 uColorB;
+uniform vec3 uColorHot;
+uniform float uIntensity;
+
+varying float vAlpha;
+varying float vMix;
+varying float vSeed;
+varying float vSpin;
+
+void main() {
+  vec2 uv = gl_PointCoord - vec2(0.5);
+  float cs = cos(vSpin);
+  float sn = sin(vSpin);
+  vec2 ruv = vec2(cs * uv.x - sn * uv.y, sn * uv.x + cs * uv.y);
+
+  float r2 = dot(ruv, ruv) * 4.0;
+  if (r2 > 1.0) discard;
+
+  float ang = atan(ruv.y, ruv.x);
+  float wisp = 0.72 + 0.28 * sin(ang * 3.0 + vSeed * 25.0) * cos(ang * 2.0 - vSeed * 17.0);
+  float falloff = pow(clamp(1.0 - r2, 0.0, 1.0), 1.65) * wisp;
+
+  vec3 base = mix(uColorA, uColorB, vMix);
+  float hotMask = pow(clamp(1.0 - r2, 0.0, 1.0), 3.2);
+  vec3 col = mix(base, uColorHot, hotMask * 0.42) * uIntensity;
+
+  float a = falloff * vAlpha * 0.34;
+  gl_FragColor = vec4(col, a);
+}
+`;
+
+// ── 第 2 层：560 颗高密度随机活跃粒子流（体积填满 + 表面波动浪涌 + 边界溢出熄灭火星） ──
+const ARCHON_SWARM_VERT = /* glsl */ `
+attribute vec4 aOrbit; // (radius, theta0, phi0, speed)
 attribute vec4 aMeta;  // (mode, size, seed, colorMix)
 
 uniform float uTime;
@@ -243,11 +200,14 @@ uniform float uLowQ;
 varying float vAlpha;
 varying float vMix;
 varying float vHot;
+varying float vRot;
+varying float vSeed;
+varying float vStretch;
 
 void main() {
   float r = aOrbit.x;
-  float theta0 = aOrbit.y;
-  float incl = aOrbit.z;
+  float th0 = aOrbit.y;
+  float ph0 = aOrbit.z;
   float spd = aOrbit.w;
   float mode = aMeta.x;
   float seed = aMeta.z;
@@ -255,55 +215,82 @@ void main() {
   float t = uTime;
   vec3 pos = vec3(0.0);
   float alpha = 1.0;
-  float hot = 0.22;
+  float hot = 0.25;
+  float stretch = 1.0;
+  float size = aMeta.y;
 
-  if (mode < 2.5) {
-    float ang = theta0 + t * spd;
-    float wobble = sin(t * (2.6 + seed * 2.2) + theta0 * 3.0) * 0.28;
-    float ph = incl + wobble;
-
-    vec3 ring = vec3(cos(ang), sin(ang) * sin(ph), sin(ang) * cos(ph));
-    float az = seed * 6.283185 + t * spd * 0.18;
-    float ca = cos(az);
-    float sa = sin(az);
-    vec3 tilted = vec3(ring.x * ca - ring.z * sa, ring.y, ring.x * sa + ring.z * ca);
-
-    float radPulse = r * (1.0 + 0.07 * sin(t * 7.5 + seed * 31.0));
-    if (mode > 1.5) {
-      radPulse += 0.11 * sin(t * 14.0 + seed * 57.0);
-      hot = 0.55 + 0.3 * sin(t * 17.0 + seed * 43.0);
-      alpha = 0.68 + 0.28 * sin(t * 11.0 + seed * 19.0);
-    } else if (mode < 0.5) {
-      hot = 0.45;
-      alpha = 0.72;
-    } else {
-      hot = 0.3 + 0.22 * sin(t * 9.0 + seed * 23.0);
-      alpha = 0.85;
-    }
-    pos = tilted * radPulse;
+  if (mode < 0.5) {
+    // Mode 0 (56%): 3D 球体内部高密度混乱粒子群，多轴高频翻飞 + 闪烁
+    float th = th0 + t * spd + sin(t * (3.6 + seed * 2.4) + ph0 * 2.5) * 0.72;
+    float ph = ph0 + cos(t * (3.1 + seed * 1.9) + th0 * 2.1) * 0.58;
+    float cp = cos(ph);
+    vec3 dir = vec3(cos(th) * cp, sin(ph), sin(th) * cp);
+    float rad = r * (0.90 + 0.16 * sin(t * 8.4 + seed * 47.0));
+    vec3 jitter = vec3(
+      sin(t * 15.0 + seed * 91.0),
+      cos(t * 13.7 + seed * 73.0),
+      sin(t * 16.2 + seed * 59.0)
+    ) * (r * 0.11);
+    pos = dir * rad + jitter;
+    alpha = 0.62 + 0.36 * sin(t * 11.0 + seed * 61.0);
+    hot = 0.32 + 0.45 * pow(max(0.0, sin(t * 9.5 + seed * 43.0)), 2.0);
+    stretch = 1.45;
+  } else if (mode < 1.5) {
+    // Mode 1 (22%): 外层剧烈浪涌边界粒子，随方向性行波起伏使球缘不断鼓动
+    float th = th0 + t * spd;
+    float ph = ph0 + sin(t * 4.4 + seed * 17.0) * 0.38;
+    float cp = cos(ph);
+    vec3 dir = vec3(cos(th) * cp, sin(ph), sin(th) * cp);
+    float wave = 0.18 * sin(dir.y * 5.2 - t * 6.8 + dir.x * 3.1 + seed * 9.0)
+               + 0.12 * cos(dir.z * 6.0 + t * 5.4);
+    pos = dir * (r * (1.0 + wave));
+    alpha = 0.58 + 0.36 * sin(t * 12.0 + seed * 37.0);
+    hot = 0.46 + 0.44 * clamp(wave * 3.2 + 0.5, 0.0, 1.0);
+    stretch = 1.85;
+  } else if (mode < 2.5) {
+    // Mode 2 (16%): 不稳定溢出粒子——突破球边界向外飙射、升腾、消散（突出能量溢出感）
+    float rate = 0.68 + seed * 0.62;
+    float cycle = fract(seed * 3.17 + t * rate);
+    float th = th0 + t * spd * 0.45 + cycle * 0.85 * sign(spd);
+    float ph = ph0 + cycle * 0.42;
+    float cp = cos(ph);
+    vec3 dir = vec3(cos(th) * cp, sin(ph), sin(th) * cp);
+    float burstR = mix(r * 0.68, r * (1.35 + seed * 0.48), pow(cycle, 0.72));
+    pos = dir * burstR + vec3(0.0, cycle * 0.38, 0.0);
+    float fadeIn = smoothstep(0.0, 0.14, cycle);
+    float fadeOut = 1.0 - smoothstep(0.45, 1.0, cycle);
+    alpha = fadeIn * fadeOut * 0.96;
+    hot = (1.0 - cycle * 0.55) * 0.92;
+    size *= 0.85 + (1.0 - cycle) * 0.55;
+    stretch = 2.25;
   } else {
-    float cycle = fract(seed + t * 0.52);
-    float dropY = -0.32 - cycle * 1.1;
-    float ang = theta0 + t * spd * 0.65 + cycle * 1.4;
-    float trailR = r * (0.85 - 0.45 * cycle);
+    // Mode 3 (6%): 执政官下方消融倾泻的能量余烬
+    float cycle = fract(seed + t * 0.58);
+    float dropY = -0.40 - cycle * 1.25;
+    float ang = th0 + t * spd * 0.65 + cycle * 1.6;
+    float trailR = r * (0.88 - 0.52 * cycle);
     pos = vec3(cos(ang) * trailR, dropY, sin(ang) * trailR);
-    alpha = sin(cycle * 3.1415926) * 0.75;
-    hot = (1.0 - cycle) * 0.4;
+    alpha = sin(cycle * 3.1415926) * 0.78;
+    hot = (1.0 - cycle) * 0.48;
+    stretch = 1.3;
   }
 
   vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
-  float dist = max(1.2, -mvPosition.z);
-  float qScale = mix(1.0, 0.86, uLowQ);
-  gl_PointSize = clamp((aMeta.y * qScale) * uPixelScale / dist, 2.0, 26.0);
+  float dist = max(1.4, -mvPosition.z);
+  float qScale = mix(1.0, 0.84, uLowQ);
+  gl_PointSize = clamp((size * qScale) * uPixelScale / dist, 2.5, 26.0);
   gl_Position = projectionMatrix * mvPosition;
 
   vAlpha = clamp(alpha, 0.0, 1.0);
   vMix = aMeta.w;
   vHot = clamp(hot, 0.0, 1.0);
+  vRot = th0 + t * (spd * 1.2 + 1.4) + seed * 6.2831;
+  vSeed = seed;
+  vStretch = stretch;
 }
 `;
 
-const ARCHON_PARTICLES_FRAG = /* glsl */ `
+const ARCHON_SWARM_FRAG = /* glsl */ `
 precision highp float;
 
 uniform vec3 uColorA;
@@ -314,17 +301,27 @@ uniform float uIntensity;
 varying float vAlpha;
 varying float vMix;
 varying float vHot;
+varying float vRot;
+varying float vSeed;
+varying float vStretch;
 
 void main() {
   vec2 uv = gl_PointCoord - vec2(0.5);
-  float r2 = dot(uv, uv) * 4.0;
+  float cs = cos(vRot);
+  float sn = sin(vRot);
+  vec2 ruv = vec2(cs * uv.x - sn * uv.y, sn * uv.x + cs * uv.y);
+
+  // 各向异性拉丝电火：绝非规整波点圆点
+  ruv.x *= 1.0;
+  ruv.y *= vStretch;
+  float r2 = dot(ruv, ruv) * 4.0;
   if (r2 > 1.0) discard;
 
-  float halo = exp(-r2 * 4.2);
-  float core = exp(-r2 * 15.0);
+  float halo = exp(-r2 * 3.6);
+  float core = exp(-r2 * 14.0);
   vec3 base = mix(uColorA, uColorB, vMix);
-  vec3 col = mix(base, uColorHot, clamp(core * 0.78 + vHot * 0.28, 0.0, 1.0));
-  col *= uIntensity * (0.78 + core * 0.65);
+  vec3 col = mix(base, uColorHot, clamp(core * 0.72 + vHot * 0.34, 0.0, 1.0));
+  col *= uIntensity * (0.85 + core * 0.72 + fract(vSeed * 13.7) * 0.18);
 
   float a = halo * vAlpha;
   gl_FragColor = vec4(col, a);
@@ -378,7 +375,7 @@ void main() {
   vec4 mvPosition = modelViewMatrix * vec4(x, y, z, 1.0);
   float dist = max(1.2, -mvPosition.z);
   float grow = 0.72 + sin(life * 3.1415926) * 0.65;
-  gl_PointSize = clamp(aStyle.x * grow * uPixelScale / dist, 2.0, 28.0);
+  gl_PointSize = clamp(aStyle.x * grow * uPixelScale / dist, 2.0, 26.0);
   gl_Position = projectionMatrix * mvPosition;
 
   vLife = life;
@@ -409,6 +406,33 @@ void main() {
 }
 `;
 
+function createArchonCloudBuffer(api: MonsterAuraApi, count: number, radiusScale: number, seedBase: number) {
+  const { Bn, On } = api;
+  const rnd = mulberry32(seedBase);
+  const pos = new Float32Array(count * 3);
+  const cloud = new Float32Array(count * 4);
+  const meta = new Float32Array(count * 4);
+
+  for (let i = 0; i < count; i++) {
+    // 体积采样：由内而外填满整颗 3D 球，避免边缘空心或聚焦成环线
+    cloud[i * 4] = (0.12 + 0.80 * Math.pow(rnd(), 0.46)) * radiusScale;
+    cloud[i * 4 + 1] = rnd() * TAU;
+    cloud[i * 4 + 2] = Math.asin(rnd() * 2 - 1);
+    cloud[i * 4 + 3] = (1.1 + rnd() * 2.1) * (rnd() < 0.5 ? 1 : -1);
+
+    meta[i * 4] = (0.68 + rnd() * 0.56) * radiusScale * 0.78;
+    meta[i * 4 + 1] = rnd();
+    meta[i * 4 + 2] = rnd();
+    meta[i * 4 + 3] = rnd() * TAU;
+  }
+
+  const geo = new Bn();
+  geo.setAttribute('position', new On(pos, 3));
+  geo.setAttribute('aCloud', new On(cloud, 4));
+  geo.setAttribute('aMeta', new On(meta, 4));
+  return geo;
+}
+
 function createArchonParticleBuffer(
   api: MonsterAuraApi,
   count: number,
@@ -423,36 +447,36 @@ function createArchonParticleBuffer(
 
   for (let i = 0; i < count; i++) {
     const pick = i / count;
-    let mode = 1;
-    let radius = 0.8 * radiusScale;
-    let speed = (3.6 + rnd() * 4.8) * (rnd() < 0.5 ? 1 : -1);
-    let size = 0.16 + rnd() * 0.18;
+    let mode = 0;
+    let radius = 0.72 * radiusScale;
+    let speed = (2.8 + rnd() * 4.6) * (rnd() < 0.5 ? 1 : -1);
+    let size = 0.14 + rnd() * 0.18;
 
-    if (pick < 0.14) {
+    if (pick < 0.52) {
       mode = 0;
-      radius = (0.34 + rnd() * 0.34) * radiusScale;
-      speed = (5.2 + rnd() * 4.8) * (rnd() < 0.5 ? 1 : -1);
-      size = 0.15 + rnd() * 0.16;
-    } else if (pick < 0.72) {
-      mode = 1;
-      radius = (0.68 + rnd() * 0.28) * radiusScale;
-      speed = (3.8 + rnd() * 4.8) * (rnd() < 0.5 ? 1 : -1);
+      radius = (0.12 + 0.82 * Math.pow(rnd(), 0.46)) * radiusScale;
+      speed = (2.8 + rnd() * 4.8) * (rnd() < 0.5 ? 1 : -1);
       size = 0.16 + rnd() * 0.22;
-    } else if (pick < 0.88) {
+    } else if (pick < 0.76) {
+      mode = 1;
+      radius = (0.72 + rnd() * 0.44) * radiusScale;
+      speed = (3.6 + rnd() * 5.0) * (rnd() < 0.5 ? 1 : -1);
+      size = 0.18 + rnd() * 0.24;
+    } else if (pick < 0.94) {
       mode = 2;
-      radius = (0.9 + rnd() * 0.22) * radiusScale;
-      speed = (5.4 + rnd() * 4.6) * (rnd() < 0.5 ? 1 : -1);
-      size = 0.14 + rnd() * 0.18;
+      radius = (0.86 + rnd() * 0.26) * radiusScale;
+      speed = (2.4 + rnd() * 4.0) * (rnd() < 0.5 ? 1 : -1);
+      size = 0.16 + rnd() * 0.22;
     } else {
       mode = 3;
-      radius = (0.28 + rnd() * 0.68) * radiusScale;
-      speed = (1.6 + rnd() * 2.2) * (rnd() < 0.5 ? 1 : -1);
-      size = 0.14 + rnd() * 0.16;
+      radius = (0.28 + rnd() * 0.65) * radiusScale;
+      speed = (1.5 + rnd() * 2.4) * (rnd() < 0.5 ? 1 : -1);
+      size = 0.15 + rnd() * 0.17;
     }
 
     orbit[i * 4] = radius;
     orbit[i * 4 + 1] = rnd() * TAU;
-    orbit[i * 4 + 2] = (rnd() - 0.5) * Math.PI * 0.92;
+    orbit[i * 4 + 2] = Math.asin(rnd() * 2 - 1);
     orbit[i * 4 + 3] = speed;
 
     meta[i * 4] = mode;
@@ -503,27 +527,37 @@ function createLightningArcPool(api: MonsterAuraApi, arcCount: number, segsPerAr
     const rnd = mulberry32((seed * 997 + stepTick * 7919) | 0);
     for (let a = 0; a < arcCount; a++) {
       const base = a * vertsPerArc;
+      // 由球体核心斜向径向劈出直至外围溢出点（绝不贴着球面画圆圈轮廓）
       const th0 = rnd() * TAU;
-      const ph0 = (rnd() - 0.5) * 1.8;
-      const spanTh = (0.75 + rnd() * 0.95) * (rnd() < 0.5 ? 1 : -1);
-      const spanPh = (rnd() - 0.5) * 1.4;
-      const width = 0.022 + rnd() * 0.018;
+      const ph0 = Math.asin(rnd() * 1.6 - 0.8);
+      const r0 = radius * (0.28 + rnd() * 0.30);
+      const th1 = th0 + (rnd() - 0.5) * 1.25;
+      const ph1 = Math.max(-1.25, Math.min(1.25, ph0 + (rnd() - 0.5) * 1.05));
+      const r1 = radius * (0.95 + rnd() * 0.37);
 
+      const cp0 = Math.cos(ph0);
+      const p0x = Math.cos(th0) * cp0 * r0;
+      const p0y = Math.sin(ph0) * r0;
+      const p0z = Math.sin(th0) * cp0 * r0;
+
+      const cp1 = Math.cos(ph1);
+      const p1x = Math.cos(th1) * cp1 * r1;
+      const p1y = Math.sin(ph1) * r1;
+      const p1z = Math.sin(th1) * cp1 * r1;
+
+      const width = 0.024 + rnd() * 0.018;
       for (let s = 0; s <= segsPerArc; s++) {
         const u = s / segsPerArc;
-        const jAmp = Math.sin(u * Math.PI) * 0.22 * radius;
-        const th = th0 + spanTh * u + (rnd() - 0.5) * 0.24 * Math.sin(u * Math.PI);
-        const ph = Math.max(-1.35, Math.min(1.35, ph0 + spanPh * u + (rnd() - 0.5) * 0.22 * Math.sin(u * Math.PI)));
-        const r = radius * (0.94 + 0.22 * Math.sin(u * Math.PI)) + (rnd() - 0.5) * jAmp;
+        const midEnv = Math.sin(u * Math.PI);
+        const jAmp = midEnv * 0.24 * radius;
+        const px = p0x + (p1x - p0x) * u + (rnd() - 0.5) * jAmp;
+        const py = p0y + (p1y - p0y) * u + (rnd() - 0.5) * jAmp;
+        const pz = p0z + (p1z - p0z) * u + (rnd() - 0.5) * jAmp;
 
-        const cp = Math.cos(ph);
-        const px = Math.cos(th) * cp * r;
-        const py = Math.sin(ph) * r;
-        const pz = Math.sin(th) * cp * r;
-
-        const tx = -Math.sin(th) * width;
-        const ty = (u > 0.5 ? 1 : -1) * width * 0.68;
-        const tz = Math.cos(th) * width;
+        const tang = th0 + (th1 - th0) * u;
+        const tx = -Math.sin(tang) * width;
+        const ty = (s % 2 === 0 ? 1 : -1) * width * 0.72;
+        const tz = Math.cos(tang) * width;
 
         const v0 = (base + s * 2) * 3;
         positions[v0] = px - tx;
@@ -543,87 +577,64 @@ function createLightningArcPool(api: MonsterAuraApi, arcCount: number, segsPerAr
 
 function createArchonAuraEntry(
   api: MonsterAuraApi,
-  kind: 'glimwing' | 'mossback',
+  kind: 'frost_golem' | 'ember_golem',
   unitId: number,
-  darkBackdropTex: AuraDisposable,
   disposables: AuraDisposable[],
 ) {
-  const { Ji, Sn, K7, xm, Gl, An, yM, fi } = api;
-  const isDark = kind === 'mossback';
-  const radius = isDark ? 0.98 : 0.88;
-  const centerY = isDark ? 1.56 : 1.48;
-  const speed = isDark ? 1.55 : 1.75;
+  const { Ji, Sn, K7, An, fi } = api;
+  const isDark = kind === 'ember_golem';
+  const radius = isDark ? 1.48 : 1.42;
+  const centerY = isDark ? 2.27 : 2.20;
 
   const root = new Ji();
   root.name = `monster-aura-${kind}-${unitId}`;
   root.frustumCulled = false;
 
-  // 1. 柔暗对比背衬（无亮白大饼过曝，让白蓝 / 深红粒子和内部暗影星灵轮廓极其清晰可读）
-  const voidGeo = new Gl(radius * 2.05, radius * 2.05, 1, 1);
-  const backdropMat = new yM({
-    map: darkBackdropTex,
-    color: isDark ? 0x160206 : 0x08162c,
-    transparent: true,
-    opacity: isDark ? 0.48 : 0.34,
-    depthWrite: false,
-    blending: NORMAL_BLENDING,
-    side: fi,
-  });
-  const voidMesh = new Sn(voidGeo, backdropMat);
-  voidMesh.position.set(0, centerY, -0.08);
-  voidMesh.rotation.set(-0.7, 0, 0);
-  voidMesh.frustumCulled = false;
-  voidMesh.renderOrder = 2;
-  root.add(voidMesh);
-  disposables.push(voidGeo, backdropMat);
-
-  // 2. 通透菲涅尔等离子外膜（中心近透明露出内部星灵躯体，边缘呈现克制锐利电弧纹）
-  //    注意 Dark Archon 绿色通道严格 <= 0.07，彻底避免 AgX 色调映射将正红漂黄！
-  const shellGeo = new xm(radius, 32, 20);
-  const shellUniforms = {
+  // 1. 3D 体积沸腾等离子云团（无球壳、无底片、零边缘线条）
+  const cloudCount = 160;
+  const cloudGeo = createArchonCloudBuffer(api, cloudCount, radius, unitId * 179 + (isDark ? 31 : 73));
+  const cloudUniforms = {
     uTime: { value: 0 },
-    uSpeed: { value: speed },
-    uRimPow: { value: 2.15 },
-    uCenterAlpha: { value: 0.03 },
-    uIntensity: { value: 0.42 },
-    uCoreColor: { value: isDark ? [1.28, 0.02, 0.06] : [0.1, 0.52, 1.38] },
-    uMidColor: { value: isDark ? [0.85, 0.01, 0.24] : [0.46, 0.82, 1.55] },
-    uHotColor: { value: isDark ? [1.85, 0.07, 0.11] : [1.22, 1.48, 1.95] },
+    uPixelScale: { value: 520 },
+    uLowQ: { value: 0 },
+    uColorA: { value: isDark ? [1.28, 0.015, 0.05] : [0.10, 0.56, 1.48] },
+    uColorB: { value: isDark ? [0.88, 0.01, 0.24] : [0.76, 1.15, 1.65] },
+    uColorHot: { value: isDark ? [1.70, 0.04, 0.09] : [0.58, 0.28, 1.45] },
+    uIntensity: { value: isDark ? 0.64 : 0.58 },
   };
-  const shellMat = new An({
-    name: `ArchonPlasmaShell_${kind}`,
-    uniforms: shellUniforms,
-    vertexShader: PLASMA_SHELL_VERT,
-    fragmentShader: PLASMA_SHELL_FRAG,
+  const cloudMat = new An({
+    name: `ArchonCloud_${kind}`,
+    uniforms: cloudUniforms,
+    vertexShader: ARCHON_CLOUD_VERT,
+    fragmentShader: ARCHON_CLOUD_FRAG,
     transparent: true,
     depthWrite: false,
     blending: ADDITIVE_BLENDING,
-    side: fi,
   });
-  const shellMesh = new Sn(shellGeo, shellMat);
-  shellMesh.position.set(0, centerY, 0);
-  shellMesh.frustumCulled = false;
-  shellMesh.renderOrder = 5;
-  root.add(shellMesh);
-  disposables.push(shellGeo, shellMat);
+  const cloudPts = new K7(cloudGeo, cloudMat);
+  cloudPts.position.set(0, centerY, 0);
+  cloudPts.frustumCulled = false;
+  cloudPts.renderOrder = 4;
+  root.add(cloudPts);
+  disposables.push(cloudGeo, cloudMat);
 
-  // 3. 高速环绕明晰粒子流（颗粒清晰分离、无过曝白斑）
-  const pCount = isDark ? 260 : 240;
-  const particleGeo = createArchonParticleBuffer(api, pCount, radius, unitId * 131 + (isDark ? 17 : 53));
+  // 2. 420 颗无序高频粒子群 + 边界波动浪涌 + 偶尔溢出熄灭粒子
+  const swarmCount = 420;
+  const particleGeo = createArchonParticleBuffer(api, swarmCount, radius, unitId * 131 + (isDark ? 17 : 53));
   const particleUniforms = {
     uTime: { value: 0 },
     uPixelScale: { value: 520 },
     uLowQ: { value: 0 },
-    uColorA: { value: isDark ? [1.35, 0.02, 0.08] : [0.18, 0.72, 1.65] },
-    uColorB: { value: isDark ? [0.95, 0.01, 0.28] : [0.75, 0.32, 1.75] },
-    uColorHot: { value: isDark ? [1.95, 0.08, 0.14] : [1.45, 1.68, 2.05] },
-    uIntensity: { value: 0.48 },
+    uColorA: { value: isDark ? [1.62, 0.02, 0.08] : [0.22, 0.85, 1.75] },
+    uColorB: { value: isDark ? [1.12, 0.015, 0.30] : [0.68, 0.36, 1.72] },
+    uColorHot: { value: isDark ? [2.10, 0.09, 0.14] : [1.42, 1.72, 2.05] },
+    uIntensity: { value: isDark ? 0.95 : 0.88 },
   };
   const particleMat = new An({
     name: `ArchonParticleVortex_${kind}`,
     uniforms: particleUniforms,
-    vertexShader: ARCHON_PARTICLES_VERT,
-    fragmentShader: ARCHON_PARTICLES_FRAG,
+    vertexShader: ARCHON_SWARM_VERT,
+    fragmentShader: ARCHON_SWARM_FRAG,
     transparent: true,
     depthWrite: false,
     blending: ADDITIVE_BLENDING,
@@ -635,13 +646,13 @@ function createArchonAuraEntry(
   root.add(points);
   disposables.push(particleGeo, particleMat);
 
-  // 4. 4 条纤细裂空闪电弧
-  const lightning = createLightningArcPool(api, 4, 10);
+  // 3. 6 条内部射向外部的锯齿狂雷电弧（完全打破球面圆框）
+  const lightning = createLightningArcPool(api, 6, 10);
   lightning.rebuild(radius, unitId);
   const arcUniforms = {
-    uArcColor: { value: isDark ? [1.6, 0.03, 0.1] : [0.22, 0.78, 1.8] },
-    uArcHot: { value: isDark ? [2.1, 0.12, 0.18] : [1.55, 1.78, 2.15] },
-    uAlpha: { value: 0.72 },
+    uArcColor: { value: isDark ? [1.70, 0.025, 0.10] : [0.35, 0.88, 1.85] },
+    uArcHot: { value: isDark ? [2.20, 0.11, 0.18] : [1.65, 1.92, 2.20] },
+    uAlpha: { value: 0.78 },
   };
   const arcMat = new An({
     name: `ArchonLightning_${kind}`,
@@ -665,21 +676,24 @@ function createArchonAuraEntry(
     root,
     update(time: number, dt: number, pixelScale: number, lowQ: boolean, anim?: string) {
       const atkBoost = anim === 'attack' ? 1.28 : 1.0;
-      shellUniforms.uTime.value = time;
-      shellUniforms.uIntensity.value = 0.42 * atkBoost;
+      cloudUniforms.uTime.value = time;
+      cloudUniforms.uPixelScale.value = pixelScale;
+      cloudUniforms.uLowQ.value = lowQ ? 1 : 0;
+      cloudUniforms.uIntensity.value = (isDark ? 0.64 : 0.58) * atkBoost;
+
       particleUniforms.uTime.value = time;
       particleUniforms.uPixelScale.value = pixelScale;
       particleUniforms.uLowQ.value = lowQ ? 1 : 0;
-      particleUniforms.uIntensity.value = 0.48 * atkBoost;
-      backdropMat.opacity = isDark ? 0.48 : 0.34;
+      particleUniforms.uIntensity.value = (isDark ? 0.95 : 0.88) * atkBoost;
+
       arcMesh.visible = !lowQ;
       if (!lowQ) {
         arcTimer += dt;
-        if (arcTimer >= 0.068) {
+        if (arcTimer >= 0.062) {
           arcTimer = 0;
           lightning.rebuild(radius * (anim === 'attack' ? 1.12 : 1.0), unitId);
         }
-        arcUniforms.uAlpha.value = (0.58 + 0.18 * Math.sin(time * 24.0)) * atkBoost;
+        arcUniforms.uAlpha.value = (0.64 + 0.18 * Math.sin(time * 24.0)) * atkBoost;
       }
     },
   };
@@ -691,20 +705,20 @@ function createFrostHorseAuraEntry(api: MonsterAuraApi, unitId: number, disposab
   root.name = `monster-aura-horse-${unitId}`;
   root.frustumCulled = false;
 
-  const count = 56;
+  const count = 36;
   const rnd = mulberry32(unitId * 523 + 41);
   const pos = new Float32Array(count * 3);
   const params = new Float32Array(count * 4);
   const style = new Float32Array(count * 4);
   for (let i = 0; i < count; i++) {
     params[i * 4] = rnd();
-    params[i * 4 + 1] = 0.42 + rnd() * 0.78;
+    params[i * 4 + 1] = 0.28 + rnd() * 0.48;
     params[i * 4 + 2] = rnd() * TAU;
     params[i * 4 + 3] = 0.28 + rnd() * 0.34;
 
-    style[i * 4] = 0.16 + rnd() * 0.18;
-    style[i * 4 + 1] = 1.85 + rnd() * 1.15;
-    style[i * 4 + 2] = 0.22 + rnd() * 0.22;
+    style[i * 4] = 0.12 + rnd() * 0.13;
+    style[i * 4 + 1] = 1.10 + rnd() * 0.70;
+    style[i * 4 + 2] = 0.16 + rnd() * 0.16;
     style[i * 4 + 3] = rnd();
   }
 
@@ -718,7 +732,7 @@ function createFrostHorseAuraEntry(api: MonsterAuraApi, unitId: number, disposab
     uPixelScale: { value: 520 },
     uColorA: { value: [0.95, 1.25, 1.6] },
     uColorB: { value: [0.28, 0.92, 1.42] },
-    uOpacity: { value: 0.56 },
+    uOpacity: { value: 0.48 },
   };
   const mat = new An({
     name: 'FrostHorseFrostMotes',
@@ -730,7 +744,7 @@ function createFrostHorseAuraEntry(api: MonsterAuraApi, unitId: number, disposab
     blending: ADDITIVE_BLENDING,
   });
   const pts = new K7(geo, mat);
-  pts.position.set(0, 0.25, 0.08);
+  pts.position.set(0, 0.18, 0.05);
   pts.frustumCulled = false;
   pts.renderOrder = 5;
   root.add(pts);
@@ -741,7 +755,7 @@ function createFrostHorseAuraEntry(api: MonsterAuraApi, unitId: number, disposab
     update(time: number, _dt: number, pixelScale: number, lowQ: boolean, anim?: string) {
       uniforms.uTime.value = time;
       uniforms.uPixelScale.value = pixelScale;
-      uniforms.uOpacity.value = (lowQ ? 0.34 : 0.56) * (anim === 'attack' ? 1.25 : 1.0);
+      uniforms.uOpacity.value = (lowQ ? 0.30 : 0.48) * (anim === 'attack' ? 1.25 : 1.0);
     },
   };
 }
@@ -752,20 +766,20 @@ function createKuramaChakraEntry(api: MonsterAuraApi, unitId: number, disposable
   root.name = `monster-aura-kurama-${unitId}`;
   root.frustumCulled = false;
 
-  const count = 96;
+  const count = 64;
   const rnd = mulberry32(unitId * 811 + 29);
   const pos = new Float32Array(count * 3);
   const params = new Float32Array(count * 4);
   const style = new Float32Array(count * 4);
   for (let i = 0; i < count; i++) {
     params[i * 4] = rnd();
-    params[i * 4 + 1] = 0.46 + rnd() * 0.85;
+    params[i * 4 + 1] = 0.34 + rnd() * 0.56;
     params[i * 4 + 2] = rnd() * TAU;
     params[i * 4 + 3] = 0.45 + rnd() * 0.55;
 
-    style[i * 4] = 0.16 + rnd() * 0.22;
-    style[i * 4 + 1] = 1.55 + rnd() * 1.15;
-    style[i * 4 + 2] = 0.28 + rnd() * 0.28;
+    style[i * 4] = 0.12 + rnd() * 0.15;
+    style[i * 4 + 1] = 1.05 + rnd() * 0.85;
+    style[i * 4 + 2] = 0.20 + rnd() * 0.20;
     style[i * 4 + 3] = rnd();
   }
 
@@ -779,7 +793,7 @@ function createKuramaChakraEntry(api: MonsterAuraApi, unitId: number, disposable
     uPixelScale: { value: 520 },
     uColorA: { value: [1.65, 0.34, 0.04] },
     uColorB: { value: [1.45, 0.08, 0.02] },
-    uOpacity: { value: 0.56 },
+    uOpacity: { value: 0.48 },
   };
   const mat = new An({
     name: 'KuramaChakraFlames',
@@ -791,7 +805,7 @@ function createKuramaChakraEntry(api: MonsterAuraApi, unitId: number, disposable
     blending: ADDITIVE_BLENDING,
   });
   const pts = new K7(geo, mat);
-  pts.position.set(0, 0.58, -0.3);
+  pts.position.set(0, 0.40, -0.20);
   pts.frustumCulled = false;
   pts.renderOrder = 5;
   root.add(pts);
@@ -802,25 +816,18 @@ function createKuramaChakraEntry(api: MonsterAuraApi, unitId: number, disposable
     update(time: number, _dt: number, pixelScale: number, lowQ: boolean, anim?: string) {
       uniforms.uTime.value = time;
       uniforms.uPixelScale.value = pixelScale;
-      uniforms.uOpacity.value = (lowQ ? 0.34 : 0.56) * (anim === 'attack' ? 1.25 : 1.0);
+      uniforms.uOpacity.value = (lowQ ? 0.30 : 0.48) * (anim === 'attack' ? 1.25 : 1.0);
     },
   };
 }
 
 export function createMonsterAuras(api: MonsterAuraApi) {
-  const { Ji, Z7 } = api;
+  const { Ji } = api;
   const group = new Ji();
   group.name = 'tangsong-monster-auras';
   group.frustumCulled = false;
 
   const disposables: AuraDisposable[] = [];
-  const darkBackdropTex = createRadialGlowTexture(Z7, [
-    [0, 'rgba(255,255,255,0.92)'],
-    [0.48, 'rgba(255,255,255,0.58)'],
-    [0.82, 'rgba(255,255,255,0.16)'],
-    [1, 'rgba(255,255,255,0)'],
-  ]);
-  disposables.push(darkBackdropTex);
 
   type Entry = {
     root: AuraObject3D;
@@ -868,9 +875,9 @@ export function createMonsterAuras(api: MonsterAuraApi) {
         if (!entry) {
           if (!vis) continue;
           const built =
-            mType === 'glimwing' || mType === 'mossback'
-              ? createArchonAuraEntry(api, mType, u.id, darkBackdropTex, disposables)
-              : mType === 'frost_golem'
+            mType === 'frost_golem' || mType === 'ember_golem'
+              ? createArchonAuraEntry(api, mType, u.id, disposables)
+              : mType === 'glimwing'
                 ? createFrostHorseAuraEntry(api, u.id, disposables)
                 : createKuramaChakraEntry(api, u.id, disposables);
           entry = { ...built, seenTick: tickSeq };

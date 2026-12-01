@@ -1,10 +1,10 @@
 /**
  * tangsongMonsters3D.ts — 《唐宋荣耀》全 6 种野怪 3D 雕塑总装分发器
  *
- *   - ember_golem   -> 九喇嘛（火影忍者·九尾妖狐：丝质皮毛与多骨骼蒙皮重构）
- *   - frost_golem   -> 霜鬃天马（雪白与冰蓝丝质马躯 + 盛唐青金鞍甲 + 寒晶距毛与流动霜尾）
- *   - mossback      -> 暗黑执政官 · Dark Archon（星际争霸红球：深红高饱和粒子流核心）
- *   - glimwing      -> 执政官 · Archon（星际争霸白球：白蓝交织电粒子流核心）
+ *   - frost_golem   -> 执政官 · Archon（星际争霸白球 · 蓝 Buff：高能白蓝粒子球风暴）
+ *   - ember_golem   -> 暗黑执政官 · Dark Archon（星际争霸红球 · 红 Buff：深红猩血粒子球风暴）
+ *   - mossback      -> 九喇嘛（小野怪：丝质皮毛 + 躯干无缝四肢 + 九尾）
+ *   - glimwing      -> 霜鬃天马（双人小野怪：雪白冰蓝骏马 + 盛唐青金鞍甲）
  *   - abyss_drake   -> 千里江山青金应龙（石青/石绿龙鳞 + 织金云翼 + 双环龙珠）
  *   - star_colossus -> 镇岳青铜浑天麒麟尊（商周饕餮肩甲 + 三戟玉冠 + 浑天星环）
  */
@@ -495,10 +495,10 @@ export function createTangSongMonsters(api: MonsterEngineApi) {
   };
 
   return {
-    mossback: () => buildArchonMonster(api, 'mossback', true),
-    glimwing: () => buildArchonMonster(api, 'glimwing', false),
-    frost_golem: () => buildCelestialHorseMonster(api),
-    ember_golem: () => buildKuramaMonster(api),
+    mossback: () => buildKuramaMonster(api),
+    glimwing: () => buildCelestialHorseMonster(api),
+    frost_golem: () => buildArchonMonster(api, 'frost_golem', false),
+    ember_golem: () => buildArchonMonster(api, 'ember_golem', true),
     abyss_drake: buildTangSongVariant('abyss_drake'),
     star_colossus: buildTangSongVariant('star_colossus'),
   };

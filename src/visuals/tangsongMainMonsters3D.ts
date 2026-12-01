@@ -1,9 +1,10 @@
 /**
- * tangsongMainMonsters3D.ts — 执政官（白球 / 红球）与 九喇嘛（红 Buff）高精 3D 躯体雕塑
+ * tangsongMainMonsters3D.ts — 4 大野怪高精 3D 躯体雕塑
  *
- *   1. glimwing    -> 执政官 · Archon（星际争霸白球）：深靛青星灵暗影战躯 + 炽亮电青狭瞳 + 外展双爪
- *   2. mossback    -> 暗黑执政官 · Dark Archon（星际争霸红球）：黑曜暗红魔躯 + 猩红炽瞳 + 暗金锐甲
- *   3. ember_golem -> 九喇嘛 · 九尾妖狐（火影忍者红 Buff）：复用九色玄鹿同级毛发材质（K.fur/En.fur）与 Di 多骨骼柔顺蒙皮 + 健硕四肢 + 9 条锯齿烈焰妖尾
+ *   1. frost_golem -> 执政官 · Archon（星际争霸白球 · 蓝 Buff）：大体型深靛星灵战躯 + 幽能背翼 + 外展双爪
+ *   2. ember_golem -> 暗黑执政官 · Dark Archon（星际争霸红球 · 红 Buff）：大体型黑曜暗红魔躯 + 腥红炽瞳 + 暗金锐甲
+ *   3. mossback    -> 九喇嘛 · 九尾妖狐（小野怪）：紧致丝质皮毛 + 躯干一体化无缝四肢 + 9 条锯齿烈焰妖尾
+ *   4. glimwing    -> 霜鬃天马（双人小野怪）：雪白冰蓝小骏马 + 盛唐青金鞍甲 + 躯干一体化无缝四蹄
  */
 
 import type {
@@ -31,14 +32,14 @@ const segProg = (t: number, a: number, b: number): number => clamp01((t - a) / (
  */
 export function buildArchonMonster(
   api: MonsterEngineApi,
-  kind: 'mossback' | 'glimwing',
+  kind: 'frost_golem' | 'ember_golem',
   isDark: boolean,
 ): MonsterDef {
   const { Wa, Ls, K, pt, Jo } = api;
   const rig = new Wa();
   const root = rig.add('root', -1, 0, 0, 0);
-  const s = isDark ? 1.06 : 0.98;
-  const bodyY = isDark ? 1.56 : 1.48;
+  const s = isDark ? 1.52 : 1.46;
+  const bodyY = isDark ? 1.94 : 1.88;
 
   const body = rig.add('body', root, 0, bodyY, 0);
   const chest = rig.add('chest', body, 0, bodyY + 0.08 * s, 0.02 * s);
@@ -61,8 +62,8 @@ export function buildArchonMonster(
         coreGlow: 0xff162c,
         eyeGlow: 0xff2838,
         hitTint: 0xff2c3d,
-        radius: 1.05,
-        height: 2.58,
+        radius: 1.42,
+        height: 3.38,
       }
     : {
         bodyDark: 0x101c34,
@@ -72,8 +73,8 @@ export function buildArchonMonster(
         coreGlow: 0x9ef0ff,
         eyeGlow: 0xf4fdff,
         hitTint: 0x8ceaff,
-        radius: 0.92,
-        height: 2.42,
+        radius: 1.38,
+        height: 3.25,
       };
 
   const m = new Ls();
@@ -124,6 +125,11 @@ export function buildArchonMonster(
       ],
       { seg: 8 },
     );
+    // 后掠星灵灵能背翼（增强红蓝 Buff 巨型执政官的剪影识别度）
+    m.paint(pal.armorTrim, { c2: pal.coreGlow, glow: 0.82, gloss: 0.95, mat: K.crystal, line: 0 });
+    m.g(pt(side * 0.16 * s, bodyY + 0.24 * s, -0.14 * s, -36, side * 26, side * -32), () => {
+      m.crystal(0.056 * s, 0.58 * s, 4, 0.34, 0.18);
+    });
   }
 
   // 2. 后掠神经冠星灵战盔 + 狭长炽瞳
@@ -331,17 +337,17 @@ export function buildArchonMonster(
     height: pal.height,
     radius: pal.radius,
     scale: 1,
-    stride: isDark ? 1.8 : 1.6,
+    stride: 2.0,
     triangles: m.triangleCount,
-    deathDur: 1.25,
-    spawnDur: 0.95,
-    outline: isDark ? 1.25 : 1.15,
+    deathDur: 1.55,
+    spawnDur: 1.05,
+    outline: isDark ? 1.5 : 1.45,
     attach: {
       chest: { joint: chest, x: 0, y: 0, z: 0 },
-      head: { joint: head, x: 0, y: 0.16, z: 0.16 },
-      muzzle: { joint: foreR, x: 0, y: 0, z: 0.32 },
-      weapon: { joint: foreR, x: 0, y: 0, z: 0.32 },
-      tail: { joint: wisp1, x: 0, y: -0.2, z: -0.05 },
+      head: { joint: head, x: 0, y: 0.16 * s, z: 0.16 * s },
+      muzzle: { joint: foreR, x: 0, y: 0, z: 0.32 * s },
+      weapon: { joint: foreR, x: 0, y: 0, z: 0.32 * s },
+      tail: { joint: wisp1, x: 0, y: -0.2 * s, z: -0.05 * s },
     },
     blend,
     animate,
@@ -349,32 +355,32 @@ export function buildArchonMonster(
 }
 
 /**
- * 火影忍者 · 九喇嘛 (ember_golem):
- *   复用原版九色玄鹿同级丝质皮毛纹理（K.fur / En.fur / patternScale: 7）与 Di 多骨骼柔顺蒙皮，
- *   打造健硕狐躯与筋骨四肢 + 炭黑内耳与斜掠眼纹 + 猩红竖瞳与獠牙 + 9 条怒张锯齿赤橙妖狐大尾。
+ * 火影忍者 · 九喇嘛 (mossback · 小野怪):
+ *   丝质皮毛纹理（K.fur / En.fur / patternScale: 7）与 Di 多骨骼柔顺蒙皮，
+ *   四肢根部深嵌躯干并绑定脊柱根骨 + cap0 封口实现无缝一体衔接 + 9 条锯齿烈焰妖狐大尾。
  */
 export function buildKuramaMonster(api: MonsterEngineApi): MonsterDef {
   const { Lm, Ls, K, En, pt, Di, Ds, _a, Im, V1, XU, Jo, origMonsters } = api;
   if (!Lm || !Di || !Ds || !_a || !Im || !V1 || !XU) {
-    return origMonsters.ember_golem();
+    return origMonsters.mossback();
   }
 
   const lm = Lm({
-    pelvis: [1.18, -0.80],
-    chest: [1.38, 0.56],
-    neck: [[1.56, 1.02]],
-    head: [1.68, 1.42],
-    jaw: [1.54, 1.50],
-    tail: [[1.30, -1.24]],
+    pelvis: [1.22, -0.78],
+    chest: [1.38, 0.52],
+    neck: [[1.54, 1.00]],
+    head: [1.66, 1.40],
+    jaw: [1.52, 1.48],
+    tail: [[1.28, -1.20]],
     front: [
-      [0.54, 1.32, 0.60],
-      [0.64, 0.74, 0.50],
-      [0.70, 0.12, 0.78],
+      [0.34, 1.26, 0.52],
+      [0.46, 0.72, 0.44],
+      [0.50, 0.12, 0.68],
     ],
     hind: [
-      [0.54, 1.20, -0.82],
-      [0.64, 0.66, -0.60],
-      [0.64, 0.12, -0.94],
+      [0.32, 1.16, -0.78],
+      [0.44, 0.64, -0.62],
+      [0.46, 0.12, -0.88],
     ],
     bendFront: -1,
     bendHind: 1,
@@ -441,12 +447,12 @@ export function buildKuramaMonster(api: MonsterEngineApi): MonsterDef {
   });
   m.tube(
     [
-      [0, 1.20, -1.06, 0.32, 0.30],
-      [0, 1.24, -0.70, 0.40, 0.38],
-      [0, 1.22, -0.20, 0.29, 0.27],
-      [0, 1.36, 0.34, 0.46, 0.44],
-      [0, 1.46, 0.72, 0.42, 0.40],
-      [0, 1.56, 1.02, 0.30, 0.28],
+      [0, 1.22, -1.04, 0.34, 0.32],
+      [0, 1.24, -0.74, 0.46, 0.42],
+      [0, 1.24, -0.20, 0.35, 0.33],
+      [0, 1.36, 0.36, 0.50, 0.46],
+      [0, 1.44, 0.72, 0.44, 0.41],
+      [0, 1.54, 1.00, 0.30, 0.28],
     ],
     { seg: 16, crease: 68 },
   );
@@ -550,9 +556,9 @@ export function buildKuramaMonster(api: MonsterEngineApi): MonsterDef {
     });
   }
 
-  // 3. 健硕肌肉四肢与 Di 多骨骼蒙皮（媲美九色玄鹿的粗细肌肉节奏，告别火柴细腿）
+  // 3. 健硕肌肉四肢（随胸/腰脊骨一起 Di 蒙皮 + cap0 封口 + 腿根深埋躯干内部，杜绝穿帮断裂）
   for (const leg of lm.legs) {
-    const legBind = Di(rig, [leg.upper, leg.lower, leg.foot], 0.45);
+    const legBind = Di(rig, [leg.front ? lm.chest : lm.pelvis, leg.upper, leg.lower, leg.foot], 0.56);
     m.bind(legBind).paint(FUR_CORE, {
       c2: FUR_SHADOW,
       by: (_x: number, y: number) => clamp01((1.2 - y) * 1.15),
@@ -561,35 +567,35 @@ export function buildKuramaMonster(api: MonsterEngineApi): MonsterDef {
     if (leg.front) {
       m.tube(
         [
-          [leg.side * 0.50, 1.38, 0.56, 0.24, 0.28],
-          [leg.side * 0.58, 1.06, 0.58, 0.19, 0.22],
-          [leg.side * 0.64, 0.74, 0.50, 0.145, 0.16],
-          [leg.side * 0.68, 0.44, 0.62, 0.12, 0.125],
-          [leg.side * 0.70, 0.14, 0.78, 0.115, 0.11],
+          [leg.side * 0.18, 1.36, 0.48, 0.22, 0.25],
+          [leg.side * 0.35, 1.18, 0.52, 0.19, 0.23],
+          [leg.side * 0.46, 0.72, 0.44, 0.135, 0.15],
+          [leg.side * 0.48, 0.42, 0.56, 0.115, 0.12],
+          [leg.side * 0.50, 0.14, 0.68, 0.105, 0.105],
         ],
-        { seg: 10, cap0: false, crease: 64 },
+        { seg: 10, cap0: true, crease: 64 },
       );
     } else {
       m.tube(
         [
-          [leg.side * 0.48, 1.26, -0.82, 0.28, 0.34],
-          [leg.side * 0.58, 0.96, -0.78, 0.22, 0.26],
-          [leg.side * 0.64, 0.66, -0.60, 0.15, 0.17],
-          [leg.side * 0.64, 0.38, -0.78, 0.12, 0.125],
-          [leg.side * 0.64, 0.14, -0.94, 0.115, 0.11],
+          [leg.side * 0.16, 1.24, -0.76, 0.24, 0.28],
+          [leg.side * 0.34, 1.04, -0.76, 0.21, 0.25],
+          [leg.side * 0.44, 0.64, -0.62, 0.14, 0.16],
+          [leg.side * 0.45, 0.38, -0.75, 0.115, 0.12],
+          [leg.side * 0.46, 0.14, -0.88, 0.105, 0.105],
         ],
-        { seg: 10, cap0: false, crease: 64 },
+        { seg: 10, cap0: true, crease: 64 },
       );
     }
 
     m.bone(leg.foot);
-    const fx = leg.side * (leg.front ? 0.70 : 0.64);
-    const fz = leg.front ? 0.78 : -0.94;
+    const fx = leg.rx;
+    const fz = leg.rz;
     m.paint(FUR_SHADOW, { c2: DARK_INK, gloss: 0.22, mat: K.leather });
-    m.ball(fx, 0.11, fz + 0.08, 0.155, 0.095, 0.195, 0, 1);
+    m.ball(fx, 0.11, fz + 0.08, 0.145, 0.09, 0.185, 0, 1);
     m.paint(0xf0e9dc, { gloss: 0.7, mat: K.crystal });
     for (let c = -1; c <= 1; c++) {
-      m.g(pt(fx + c * 0.068, 0.075, fz + 0.24, 72, c * 14, 0), () => m.crystal(0.025, 0.17, 4, 0.3, 0.2));
+      m.g(pt(fx + c * 0.062, 0.075, fz + 0.23, 72, c * 14, 0), () => m.crystal(0.023, 0.16, 4, 0.3, 0.2));
     }
   }
 
@@ -673,13 +679,16 @@ export function buildKuramaMonster(api: MonsterEngineApi): MonsterDef {
       pose.rot(tailTips[i], Math.sin(ph - 1.5) * 18, Math.cos(ph - 1.4) * 12, 0);
     }
 
+    let groundIdle = true;
     if (st.anim === 'move') {
-      Im(lm, pose, st.stride, { style: 'bound', stride: 1.85, lift: 0.42, bob: 0.11, pitch: 6, curl: 34 });
+      groundIdle = false;
+      Im(lm, pose, st.stride, { style: 'bound', stride: 1.85, lift: 0.40, bob: 0.10, pitch: 6, curl: 34 });
       pose.rot(lm.head, 4, 0, 0);
       for (let i = 0; i < 9; i++) {
         pose.add(tailRoots[i], -8 + Math.sin(st.stride * Math.PI * 2 + i) * 7, 0, 0);
       }
     } else if (st.anim === 'attack') {
+      groundIdle = false;
       const p = st.p;
       const wind = smoothStep(0, 0.3, p);
       const lunge = segProg(p, 0.3, 0.58);
@@ -699,11 +708,13 @@ export function buildKuramaMonster(api: MonsterEngineApi): MonsterDef {
       }
       out.glow = 1.25;
     } else if (st.anim === 'dead') {
+      groundIdle = false;
       const d = clamp01(st.t / 1.5);
       pose.pos(lm.pelvis, 0, -0.58 * d * d, 0);
       pose.rot(lm.pelvis, 70 * d * d, 0, 18 * d);
       pose.rot(lm.jaw, 22 * d, 0, 0);
     }
+    if (groundIdle) _a(lm, pose);
 
     if (hit > 0.01) {
       out.tint = hit * 0.48;
@@ -712,17 +723,17 @@ export function buildKuramaMonster(api: MonsterEngineApi): MonsterDef {
   };
 
   return {
-    key: 'monster:ember_golem',
+    key: 'monster:mossback',
     geometry: m.build(),
     rig,
     height: 2.45,
-    radius: 1.35,
-    scale: 1,
-    stride: 2.2,
+    radius: 1.25,
+    scale: 0.68,
+    stride: 1.85,
     triangles: m.triangleCount,
-    deathDur: 1.8,
-    spawnDur: 1.05,
-    outline: 1.55,
+    deathDur: 1.45,
+    spawnDur: 0.95,
+    outline: 1.35,
     attach: {
       chest: { joint: lm.chest, x: 0, y: 0.15, z: 0.2 },
       head: { joint: lm.head, x: 0, y: 0.18, z: 0.3 },
@@ -736,14 +747,14 @@ export function buildKuramaMonster(api: MonsterEngineApi): MonsterDef {
 }
 
 /**
- * 霜鬃天马 · 蓝 Buff (frost_golem):
+ * 霜鬃天马 · 双人小野怪 (glimwing):
  *   雪白与冰蓝丝质马匹毛发 + 昂扬弓颈唐马额甲 + 冰蓝霜鬃与垂尾 + 盛唐青金马鞍 +
- *   健美蹄腿与寒晶距毛（零鹿角，绝对马相）
+ *   随胸/腰脊骨一起 Di 蒙皮并深嵌躯干的四蹄（零断裂穿帮，绝对马相）
  */
 export function buildCelestialHorseMonster(api: MonsterEngineApi): MonsterDef {
-  const { Lm, Ls, K, En, pt, Di, Ds, V1, Im, Jo, origMonsters } = api;
-  if (!Lm || !Di || !Ds || !Im || !V1) {
-    return origMonsters.frost_golem();
+  const { Lm, Ls, K, En, pt, Di, Ds, _a, V1, Im, Jo, origMonsters } = api;
+  if (!Lm || !Di || !Ds || !_a || !Im || !V1) {
+    return origMonsters.glimwing();
   }
 
   const lm = Lm({
@@ -756,14 +767,14 @@ export function buildCelestialHorseMonster(api: MonsterEngineApi): MonsterDef {
     head: [2.56, 1.48],
     tail: [[1.62, -1.44]],
     front: [
-      [0.38, 1.48, 0.58],
-      [0.38, 0.84, 0.64],
-      [0.38, 0.12, 0.58],
+      [0.32, 1.42, 0.52],
+      [0.34, 0.80, 0.58],
+      [0.34, 0.12, 0.54],
     ],
     hind: [
-      [0.42, 1.54, -0.96],
-      [0.42, 0.86, -1.26],
-      [0.42, 0.12, -1.14],
+      [0.34, 1.44, -0.88],
+      [0.36, 0.82, -1.16],
+      [0.36, 0.12, -1.06],
     ],
     bendFront: 1,
     bendHind: -1,
@@ -805,12 +816,12 @@ export function buildCelestialHorseMonster(api: MonsterEngineApi): MonsterDef {
   });
   m.tube(
     [
-      [0, 1.54, -1.46, 0.14, 0.18],
-      [0, 1.58, -1.24, 0.36, 0.42],
-      [0, 1.56, -0.82, 0.46, 0.50],
-      [0, 1.54, -0.22, 0.43, 0.45],
-      [0, 1.58, 0.34, 0.48, 0.52],
-      [0, 1.66, 0.72, 0.40, 0.46],
+      [0, 1.54, -1.44, 0.14, 0.18],
+      [0, 1.58, -1.20, 0.38, 0.42],
+      [0, 1.56, -0.84, 0.48, 0.50],
+      [0, 1.54, -0.22, 0.44, 0.46],
+      [0, 1.56, 0.38, 0.49, 0.52],
+      [0, 1.66, 0.72, 0.41, 0.46],
     ],
     { seg: 16, crease: 66 },
   );
@@ -936,9 +947,9 @@ export function buildCelestialHorseMonster(api: MonsterEngineApi): MonsterDef {
   m.paint(0x88f4ff, { c2: 0xffffff, glow: 0.9, gloss: 1, mat: K.crystal, line: 0 });
   m.ball(0, 1.64, 0.92, 0.088, 0.088, 0.056, 0, 1);
 
-  // 5. 四条修长健硕马腿 + 寒晶距毛 + 深青坚硬马蹄
+  // 5. 四条修长健硕马腿（随胸/腰脊骨一起 Di 蒙皮 + cap0 封口 + 腿根深埋躯干内部，绝不脱离）
   for (const leg of lm.legs) {
-    const legBind = Di(rig, [leg.upper, leg.lower, leg.foot], 0.45);
+    const legBind = Di(rig, [leg.front ? lm.chest : lm.pelvis, leg.upper, leg.lower, leg.foot], 0.56);
     m.bind(legBind).paint(COAT_WHITE, {
       c2: COAT_SILVER,
       by: (_x: number, y: number) => clamp01((1.35 - y) * 0.95),
@@ -947,26 +958,26 @@ export function buildCelestialHorseMonster(api: MonsterEngineApi): MonsterDef {
     if (leg.front) {
       m.tube(
         [
-          [leg.side * 0.38, 1.72, 0.54, 0.20, 0.28],
-          [leg.side * 0.39, 1.38, 0.60, 0.16, 0.20],
-          [leg.side * 0.38, 1.04, 0.65, 0.105, 0.12],
-          [leg.side * 0.38, 0.84, 0.64, 0.09, 0.10],
-          [leg.side * 0.38, 0.52, 0.61, 0.068, 0.075],
-          [leg.side * 0.38, 0.24, 0.58, 0.065, 0.07],
+          [leg.side * 0.16, 1.54, 0.48, 0.20, 0.24],
+          [leg.side * 0.30, 1.36, 0.52, 0.18, 0.22],
+          [leg.side * 0.34, 1.04, 0.57, 0.115, 0.13],
+          [leg.side * 0.34, 0.80, 0.58, 0.095, 0.105],
+          [leg.side * 0.34, 0.48, 0.56, 0.070, 0.076],
+          [leg.side * 0.34, 0.22, 0.54, 0.068, 0.072],
         ],
-        { seg: 10, cap0: false, crease: 60 },
+        { seg: 10, cap0: true, crease: 60 },
       );
     } else {
       m.tube(
         [
-          [leg.side * 0.36, 1.84, -0.94, 0.26, 0.38],
-          [leg.side * 0.42, 1.48, -1.00, 0.22, 0.32],
-          [leg.side * 0.42, 1.14, -1.16, 0.14, 0.20],
-          [leg.side * 0.42, 0.86, -1.26, 0.095, 0.11],
-          [leg.side * 0.42, 0.52, -1.20, 0.07, 0.078],
-          [leg.side * 0.42, 0.24, -1.14, 0.066, 0.072],
+          [leg.side * 0.16, 1.56, -0.84, 0.23, 0.28],
+          [leg.side * 0.33, 1.36, -0.92, 0.21, 0.28],
+          [leg.side * 0.36, 1.06, -1.08, 0.135, 0.18],
+          [leg.side * 0.36, 0.82, -1.16, 0.095, 0.11],
+          [leg.side * 0.36, 0.48, -1.11, 0.072, 0.078],
+          [leg.side * 0.36, 0.22, -1.06, 0.068, 0.072],
         ],
-        { seg: 10, cap0: false, crease: 60 },
+        { seg: 10, cap0: true, crease: 60 },
       );
     }
 
@@ -1033,11 +1044,14 @@ export function buildCelestialHorseMonster(api: MonsterEngineApi): MonsterDef {
     pose.rot(tail1, Math.sin(T * 2.2 - 0.8) * 10, Math.cos(T * 1.6 - 0.6) * 10, 0);
     pose.rot(tail2, Math.sin(T * 2.2 - 1.5) * 14, Math.cos(T * 1.6 - 1.2) * 12, 0);
 
+    let groundIdle = true;
     if (st.anim === 'move') {
+      groundIdle = false;
       Im(lm, pose, st.stride, { style: 'trot', stride: 1.95, lift: 0.36, bob: 0.06, pitch: 2.5, sway: 2.2, roll: 1.8, curl: 38 });
       pose.rot(lm.head, -6 + Math.sin(st.stride * Math.PI * 4) * 3, 0, 0);
       pose.add(tail0, 12, Math.sin(st.stride * Math.PI * 2) * 10, 0);
     } else if (st.anim === 'attack') {
+      groundIdle = false;
       const p = st.p;
       const wind = smoothStep(0, 0.32, p);
       const stomp = segProg(p, 0.32, 0.64);
@@ -1051,10 +1065,12 @@ export function buildCelestialHorseMonster(api: MonsterEngineApi): MonsterDef {
       pose.rot(lm.head, 16 * rear - 14 * smash, 0, 0);
       out.glow = 1.25;
     } else if (st.anim === 'dead') {
+      groundIdle = false;
       const d = clamp01(st.t / 1.5);
       pose.pos(lm.pelvis, 0, -0.72 * d * d, 0);
       pose.rot(lm.pelvis, 75 * d * d, 0, 18 * d);
     }
+    if (groundIdle) _a(lm, pose);
 
     if (hit > 0.01) {
       out.tint = hit * 0.45;
@@ -1063,17 +1079,17 @@ export function buildCelestialHorseMonster(api: MonsterEngineApi): MonsterDef {
   };
 
   return {
-    key: 'monster:frost_golem',
+    key: 'monster:glimwing',
     geometry: m.build(),
     rig,
     height: 2.85,
-    radius: 1.35,
-    scale: 1,
-    stride: 2.2,
+    radius: 1.25,
+    scale: 0.62,
+    stride: 1.95,
     triangles: m.triangleCount,
-    deathDur: 1.8,
-    spawnDur: 1.05,
-    outline: 1.5,
+    deathDur: 1.35,
+    spawnDur: 0.95,
+    outline: 1.35,
     attach: {
       chest: { joint: lm.chest, x: 0, y: 0.2, z: 0.2 },
       head: { joint: lm.head, x: 0, y: 0.18, z: 0.28 },

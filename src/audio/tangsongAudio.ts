@@ -1209,7 +1209,7 @@ export function attachTangSongSfx(
       p.noise({ k: 'pink', flt: 'lowpass', fc: 900, fc1: 300, a: 0.004, d: 0.09, g: 0.16 });
     });
 
-    // ── 小兵与野怪攻防、执政官灵能弹道、九喇嘛/文太吼击与刷新 ──
+    // ── 小兵与野怪攻防、天马霜弹、执政官/九喇嘛吼击与刷新 ──
     patch('minion_swing', (p) => {
       p.noise({ k: 'pink', flt: 'bandpass', fc: 900, fc1: 1800, q: 1.4, a: 0.008, d: 0.075, g: 0.2 });
     });
@@ -1244,7 +1244,7 @@ export function attachTangSongSfx(
       p.noise({ k: 'pink', flt: 'bandpass', fc: 1100, q: 1.1, a: 0.001, d: 0.055, g: 0.28 });
     });
     patch('monster_spit_launch', (p) => {
-      // 执政官（白球）幽能脉冲发射：中低频电荷轰鸣，无高音哨声
+      // 霜鬃天马 / 野怪远程冰晶弹道发射：清冷中低频振响，无高音哨声
       p.osc({ w: 'triangle', f: 240, f1: 120, ft: 0.1, a: 0.004, d: 0.12, g: 0.26 });
       p.noise({ k: 'pink', flt: 'bandpass', fc: 620, fc1: 1380, q: 1.6, a: 0.004, d: 0.11, g: 0.24 });
     });
