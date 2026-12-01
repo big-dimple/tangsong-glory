@@ -1,8 +1,8 @@
 /**
  * tangsongMonsters3D.ts — 《唐宋荣耀》全 6 种野怪 3D 雕塑总装分发器
  *
- *   - ember_golem   -> 九喇嘛（火影忍者·九尾妖狐：九色玄鹿同级毛发与多骨骼蒙皮重构）
- *   - frost_golem   -> 秘色九色玄鹿（雪白冰蓝丝质皮毛 + 敦煌石青玉轮圆光 + 太阴灵珠）
+ *   - ember_golem   -> 九喇嘛（火影忍者·九尾妖狐：丝质皮毛与多骨骼蒙皮重构）
+ *   - frost_golem   -> 霜鬃天马（雪白与冰蓝丝质马躯 + 盛唐青金鞍甲 + 寒晶距毛与流动霜尾）
  *   - mossback      -> 暗黑执政官 · Dark Archon（星际争霸红球：深红高饱和粒子流核心）
  *   - glimwing      -> 执政官 · Archon（星际争霸白球：白蓝交织电粒子流核心）
  *   - abyss_drake   -> 千里江山青金应龙（石青/石绿龙鳞 + 织金云翼 + 双环龙珠）
@@ -11,6 +11,7 @@
 
 import {
   buildArchonMonster,
+  buildCelestialHorseMonster,
   buildKuramaMonster,
 } from './tangsongMainMonsters3D';
 
@@ -228,63 +229,6 @@ interface PaletteSpec {
 }
 
 const PALETTES: Partial<Record<MonsterKind, PaletteSpec>> = {
-  // 3. 秘色九色玄鹿：敦煌云肩璎珞 + 颈后悬空碧玉圆光环 + 分叉鎏金玉角梢 + 太阴灵珠（蓝buff白蓝圣洁主调）
-  frost_golem: {
-    exact: {
-      15266559: 0xf4f6f8,
-      11125990: 0xc8e4f0,
-      3559566: 0x326a86,
-      8363208: 0x6cb8d4,
-      9087188: 0x9cd8ea,
-      5816575: 0xd9a84e,
-      14218495: 0x8ef2de,
-      8377599: 0x5ec9ba,
-      1712696: 0x263842,
-      2897492: 0x45606e,
-      13169919: 0xfce6a6,
-    },
-    remap: (hex, opts) => {
-      if (glowOf(opts) > 0.25) return toneRamp(hex, 0xc7953c, 0xedd07a, 0x9ef0ff);
-      if (opts?.mat !== undefined) return toneRamp(hex, 0x346a82, 0x7ac2d8, 0xf2f7fa, 0.2);
-      return toneRamp(hex, 0x346a82, 0x7ac2d8, 0xf2f7fa);
-    },
-    ornament: (rig, m, rawPaint, { K, pt }) => {
-      try {
-        const chestId = rig.id('chest');
-        const headId = rig.id('head');
-        const antL = rig.id('antlerL');
-        const crest = rig.id('crest');
-
-        // 敦煌飞天石青鎏金云肩璎珞 + 颈后悬空碧玉圆光环
-        m.bone(chestId);
-        rawPaint.call(m, 0xdca746, { c2: 0xfff1ba, gloss: 0.88, mat: K.metal });
-        m.g(pt(0, 1.92, 0.62, 62, 0, 0), () => {
-          m.torus(0.5, 0.032, 0.026, 20, 5, { crease: 26 });
-          rawPaint.call(m, 0x7eeeff, { c2: 0xeafcff, glow: 0.65, mat: K.crystal, line: 0 });
-          m.ball(0, 0.48, -0.02, 0.09, 0.09, 0.045, 0, 14);
-        });
-        rawPaint.call(m, 0x7ae8f5, { c2: 0xfff5d4, glow: 0.56, mat: K.crystal });
-        m.g(pt(0, 2.52, 0.12, 86, 0, 0), () => {
-          m.torus(0.72, 0.026, 0.022, 24, 5, { crease: 28 });
-          rawPaint.call(m, 0xe8bf5f, { c2: 0xfff3c6, glow: 0.35, mat: K.metal });
-          m.torus(0.62, 0.015, 0.014, 20, 4);
-        });
-
-        const mx = 0;
-        const my = (rig.by(antL) + rig.by(crest)) * 0.5 + 0.08;
-        const mz = rig.bz(antL) + 0.03;
-        m.bone(headId);
-        rawPaint.call(m, 0x94f5ff, { c2: 0xffffff, glow: 0.85, gloss: 1, mat: K.crystal, line: 0 });
-        m.ball(mx, my, mz, 0.145, 0.145, 0.145, 0, 18);
-        rawPaint.call(m, 0xe8bf5f, { c2: 0xfff2bf, glow: 0.38, gloss: 0.9, mat: K.metal });
-        m.g(pt(mx, my, mz, 68, 22, 0), () => m.torus(0.22, 0.017, 0.016, 18, 5, { crease: 25 }));
-        m.g(pt(mx, my, mz, -42, 48, 24), () => m.torus(0.19, 0.013, 0.012, 16, 4, { crease: 25 }));
-      } catch {
-        // 安全忽略
-      }
-    },
-  },
-
   // 5. 千里江山青金应龙：石青/石绿龙鳞 + 织金云翼 + 龙角背鳍翼甲 + 双环护持炽金龙珠
   abyss_drake: {
     remap: (hex, opts) => {
@@ -443,7 +387,7 @@ const PALETTES: Partial<Record<MonsterKind, PaletteSpec>> = {
 export function createTangSongMonsters(api: MonsterEngineApi) {
   const { Wa, Ls, origMonsters } = api;
 
-  const buildTangSongVariant = (kind: 'frost_golem' | 'abyss_drake' | 'star_colossus'): (() => MonsterDef) => {
+  const buildTangSongVariant = (kind: 'abyss_drake' | 'star_colossus'): (() => MonsterDef) => {
     const baseBuilder = origMonsters?.[kind];
     const spec = PALETTES[kind];
     if (!baseBuilder || !spec) {
@@ -553,7 +497,7 @@ export function createTangSongMonsters(api: MonsterEngineApi) {
   return {
     mossback: () => buildArchonMonster(api, 'mossback', true),
     glimwing: () => buildArchonMonster(api, 'glimwing', false),
-    frost_golem: buildTangSongVariant('frost_golem'),
+    frost_golem: () => buildCelestialHorseMonster(api),
     ember_golem: () => buildKuramaMonster(api),
     abyss_drake: buildTangSongVariant('abyss_drake'),
     star_colossus: buildTangSongVariant('star_colossus'),

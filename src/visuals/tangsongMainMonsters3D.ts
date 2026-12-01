@@ -674,7 +674,7 @@ export function buildKuramaMonster(api: MonsterEngineApi): MonsterDef {
     }
 
     if (st.anim === 'move') {
-      Im(lm, pose, st.stride, { sway: 6, bob: 0.09, swing: 0.42, lift: 0.24 });
+      Im(lm, pose, st.stride, { style: 'bound', stride: 1.85, lift: 0.42, bob: 0.11, pitch: 6, curl: 34 });
       pose.rot(lm.head, 4, 0, 0);
       for (let i = 0; i < 9; i++) {
         pose.add(tailRoots[i], -8 + Math.sin(st.stride * Math.PI * 2 + i) * 7, 0, 0);
@@ -690,7 +690,9 @@ export function buildKuramaMonster(api: MonsterEngineApi): MonsterDef {
       pose.rot(lm.chest, -22 * rear + 20 * pounce, 0, 0);
       pose.rot(lm.head, -18 * rear + 14 * pounce, 0, 0);
       pose.rot(lm.jaw, 38 * rear + 28 * pounce, 0, 0);
-      Ds(lm, pose, 1, 0.18 * pounce, 0.28 * rear + 0.14 * pounce, 0.42 * pounce, -24 * pounce);
+      const f1 = lm.legs[1];
+      Ds(lm, pose, 1, f1.rx + 0.18 * pounce, f1.ry + 0.32 * rear + 0.18 * pounce, f1.rz + 0.46 * pounce, -24 * pounce);
+      _a(lm, pose, 0, 0, 12);
       for (let i = 0; i < 9; i++) {
         pose.add(tailRoots[i], 14 * pounce * rec, (i - 4) * 3 * pounce, 0);
         pose.add(tailMids[i], 18 * pounce, 0, 0);
@@ -727,6 +729,357 @@ export function buildKuramaMonster(api: MonsterEngineApi): MonsterDef {
       muzzle: { joint: lm.head, x: 0, y: -0.04, z: 0.65 },
       weapon: { joint: lm.legs[1].foot, x: 0, y: 0, z: 0.26 },
       tail: { joint: tailMids[4], x: 0, y: 0.2, z: -0.25 },
+    },
+    blend,
+    animate,
+  };
+}
+
+/**
+ * 霜鬃天马 · 蓝 Buff (frost_golem):
+ *   雪白与冰蓝丝质马匹毛发 + 昂扬弓颈唐马额甲 + 冰蓝霜鬃与垂尾 + 盛唐青金马鞍 +
+ *   健美蹄腿与寒晶距毛（零鹿角，绝对马相）
+ */
+export function buildCelestialHorseMonster(api: MonsterEngineApi): MonsterDef {
+  const { Lm, Ls, K, En, pt, Di, Ds, V1, Im, Jo, origMonsters } = api;
+  if (!Lm || !Di || !Ds || !Im || !V1) {
+    return origMonsters.frost_golem();
+  }
+
+  const lm = Lm({
+    pelvis: [1.58, -0.90],
+    chest: [1.62, 0.48],
+    neck: [
+      [1.92, 0.94],
+      [2.28, 1.24],
+    ],
+    head: [2.56, 1.48],
+    tail: [[1.62, -1.44]],
+    front: [
+      [0.38, 1.48, 0.58],
+      [0.38, 0.84, 0.64],
+      [0.38, 0.12, 0.58],
+    ],
+    hind: [
+      [0.42, 1.54, -0.96],
+      [0.42, 0.86, -1.26],
+      [0.42, 0.12, -1.14],
+    ],
+    bendFront: 1,
+    bendHind: -1,
+  });
+
+  const rig = lm.rig;
+  const earL = rig.add('earL', lm.head, 0.14, 2.74, 1.38);
+  const earR = rig.add('earR', lm.head, -0.14, 2.74, 1.38);
+  const tail0 = rig.add('hTail0', lm.pelvis, 0, 1.60, -1.44);
+  const tail1 = rig.add('hTail1', tail0, 0, 1.18, -1.78);
+  const tail2 = rig.add('hTail2', tail1, 0, 0.68, -1.90);
+
+  const COAT_WHITE = 0xf2f6fa;
+  const COAT_SILVER = 0x9ec6dc;
+  const COAT_DEEP = 0x52809e;
+  const MANE_ICE = 0x2284d4;
+  const MANE_TIP = 0x68e2ff;
+  const ROYAL_BLUE = 0x1e4c72;
+  const GOLD_TRIM = 0xe4b654;
+  const HOOF_DARK = 0x1d2d3d;
+
+  const furOpts = {
+    mat: K.fur ?? K.leather,
+    pattern: (En as { fur?: number })?.fur ?? 0,
+    patternScale: 7,
+    patternAmt: 0.42,
+    grain: 0.06,
+  };
+
+  const m = new Ls();
+  m.crease = 64;
+
+  // 1. 健美马躯（pelvis <-> chest 多骨骼柔顺蒙皮，深胸宽臀收腰）
+  const spineBind = Di(rig, [lm.pelvis, lm.chest], 1.15);
+  m.bind(spineBind).paint(COAT_WHITE, {
+    c2: COAT_SILVER,
+    by: (_x: number, y: number, z: number) => clamp01((1.62 - y) * 1.4 - z * 0.18),
+    ...furOpts,
+  });
+  m.tube(
+    [
+      [0, 1.54, -1.46, 0.14, 0.18],
+      [0, 1.58, -1.24, 0.36, 0.42],
+      [0, 1.56, -0.82, 0.46, 0.50],
+      [0, 1.54, -0.22, 0.43, 0.45],
+      [0, 1.58, 0.34, 0.48, 0.52],
+      [0, 1.66, 0.72, 0.40, 0.46],
+    ],
+    { seg: 16, crease: 66 },
+  );
+
+  // 2. 昂扬弓颈与飘逸冰蓝长鬃
+  const neckBind = Di(rig, [lm.chest, ...lm.neck, lm.head], 0.58);
+  m.bind(neckBind).paint(COAT_WHITE, {
+    c2: COAT_SILVER,
+    by: (_x: number, y: number) => clamp01((2.25 - y) * 0.9),
+    ...furOpts,
+  });
+  m.tube(
+    [
+      [0, 1.68, 0.56, 0.34, 0.42],
+      [0, 1.94, 0.92, 0.25, 0.33],
+      [0, 2.26, 1.18, 0.20, 0.26],
+      [0, 2.52, 1.38, 0.16, 0.21],
+    ],
+    { seg: 14, crease: 62 },
+  );
+
+  // 颈脊连排飘逸冰蓝霜鬃（8 缕错落后飘，既有唐马剪影又有蓝Buff奇幻灵气）
+  m.bind(neckBind).paint(MANE_ICE, {
+    c2: MANE_TIP,
+    glow: 0.12,
+    glow2: 0.36,
+    ...furOpts,
+  });
+  for (let i = 0; i < 8; i++) {
+    const u = i / 7;
+    const mx = Math.sin(i * 1.4) * 0.025;
+    const my = 2.66 - u * 0.92;
+    const mz = 1.24 - u * 0.62;
+    m.g(pt(mx, my, mz, -56 - u * 18, Math.sin(i) * 8, 0), () => {
+      m.crystal(0.068 + Math.sin(u * Math.PI) * 0.028, 0.36 + Math.sin(u * Math.PI) * 0.16, 5, 0.32, 0.18);
+    });
+  }
+
+  // 3. 隽秀骏马头颅（修长平直马吻 + 马耳 + 鎏金天青马面额甲 + 冰蓝双瞳）
+  m.bone(lm.head);
+  m.paint(COAT_WHITE, {
+    c2: COAT_SILVER,
+    by: (_x: number, y: number, z: number) => clamp01((z - 1.45) * 1.4 - (y - 2.5) * 0.5),
+    ...furOpts,
+  });
+  // 头骨腮帮 + 修长下倾马吻
+  m.ball(0, 2.56, 1.44, 0.21, 0.23, 0.28, 0, 2);
+  m.tube(
+    [
+      [0, 2.54, 1.52, 0.16, 0.19],
+      [0, 2.40, 1.80, 0.12, 0.14],
+      [0, 2.29, 2.02, 0.092, 0.105],
+    ],
+    { seg: 12, crease: 52 },
+  );
+  // 唇鼻暗青绒吻与双鼻孔
+  m.paint(COAT_DEEP, { gloss: 0.3, mat: K.leather });
+  m.ball(0, 2.27, 2.05, 0.088, 0.078, 0.075, 0, 1);
+  for (const side of [1, -1]) {
+    m.paint(0x182430, { mat: K.leather, line: 0 });
+    m.ball(side * 0.055, 2.30, 2.08, 0.02, 0.018, 0.016, 0, 1);
+  }
+
+  // 额前鎏金天青唐马护额与前额霜鬃
+  m.paint(GOLD_TRIM, { c2: 0xfff0b2, gloss: 0.9, mat: K.metal });
+  m.g(pt(0, 2.54, 1.66, 48, 0, 0), () => {
+    m.box(0, 0, 0, 0.13, 0.34, 0.04, 0.015);
+  });
+  m.paint(0x7af0ff, { c2: 0xffffff, glow: 0.85, mat: K.crystal, line: 0 });
+  m.ball(0, 2.63, 1.59, 0.042, 0.056, 0.036, 0, 1);
+  m.paint(MANE_ICE, { c2: MANE_TIP, glow: 0.24, mat: K.crystal });
+  m.g(pt(0, 2.74, 1.48, 32, 0, 0), () => m.crystal(0.055, 0.26, 5, 0.35, 0.2));
+
+  // 冰蓝亮瞳 + 警觉前指尖马耳（绝非鹿角）
+  for (const side of [1, -1]) {
+    m.paint(0x74f2ff, { glow: 1.25, gloss: 1, mat: K.crystal, line: 0 });
+    m.ball(side * 0.155, 2.58, 1.62, 0.034, 0.036, 0.034, 0, 1);
+    const earBone = side > 0 ? earL : earR;
+    m.bone(earBone);
+    m.g(pt(side * 0.135, 2.74, 1.38, 14, side * 12, side * -12), () => {
+      m.paint(COAT_WHITE, { c2: COAT_SILVER, ...furOpts });
+      m.lathe(
+        [
+          [0, 0.056, 0.042],
+          [0.11, 0.052, 0.036],
+          [0.24, 0.016, 0.014],
+        ],
+        { seg: 8, crease: 36 },
+      );
+      m.paint(MANE_ICE, { gloss: 0.2, mat: K.leather });
+      m.ball(0, 0.1, 0.025, 0.022, 0.058, 0.016, 0, 1);
+    });
+  }
+
+  // 4. 盛唐宝蓝鎏金鞍鞯（沿马背 Z 轴水平包裹马腹）与胸前灵玉佩饰
+  m.bone(lm.chest);
+  m.paint(ROYAL_BLUE, {
+    c2: 0x102a42,
+    gloss: 0.24,
+    grain: 0.04,
+    mat: K.cloth,
+    by: (_x: number, y: number) => clamp01((1.72 - y) * 1.4),
+  });
+  m.g(pt(0, 1.56, -0.18, 90, 0, 0), () => {
+    m.lathe(
+      [
+        [-0.36, 0.45, 0.48],
+        [0.0, 0.48, 0.51],
+        [0.32, 0.46, 0.49],
+      ],
+      {
+        seg: 18,
+        crease: 44,
+      },
+    );
+    m.paint(GOLD_TRIM, { c2: 0xfff0b2, gloss: 0.88, mat: K.metal });
+    m.g(pt(0, -0.34, 0, 90, 0, 0), () => m.torus(0.47, 0.02, 0.018, 18, 4));
+    m.g(pt(0, 0.30, 0, 90, 0, 0), () => m.torus(0.48, 0.02, 0.018, 18, 4));
+  });
+  // 金边胸带与心口太阴冰蓝玉珠
+  m.paint(GOLD_TRIM, { c2: 0xfff0b2, gloss: 0.88, mat: K.metal });
+  m.g(pt(0, 1.66, 0.54, 62, 0, 0), () => m.torus(0.42, 0.026, 0.022, 18, 5, { crease: 26 }));
+  m.paint(0x88f4ff, { c2: 0xffffff, glow: 0.9, gloss: 1, mat: K.crystal, line: 0 });
+  m.ball(0, 1.64, 0.92, 0.088, 0.088, 0.056, 0, 1);
+
+  // 5. 四条修长健硕马腿 + 寒晶距毛 + 深青坚硬马蹄
+  for (const leg of lm.legs) {
+    const legBind = Di(rig, [leg.upper, leg.lower, leg.foot], 0.45);
+    m.bind(legBind).paint(COAT_WHITE, {
+      c2: COAT_SILVER,
+      by: (_x: number, y: number) => clamp01((1.35 - y) * 0.95),
+      ...furOpts,
+    });
+    if (leg.front) {
+      m.tube(
+        [
+          [leg.side * 0.38, 1.72, 0.54, 0.20, 0.28],
+          [leg.side * 0.39, 1.38, 0.60, 0.16, 0.20],
+          [leg.side * 0.38, 1.04, 0.65, 0.105, 0.12],
+          [leg.side * 0.38, 0.84, 0.64, 0.09, 0.10],
+          [leg.side * 0.38, 0.52, 0.61, 0.068, 0.075],
+          [leg.side * 0.38, 0.24, 0.58, 0.065, 0.07],
+        ],
+        { seg: 10, cap0: false, crease: 60 },
+      );
+    } else {
+      m.tube(
+        [
+          [leg.side * 0.36, 1.84, -0.94, 0.26, 0.38],
+          [leg.side * 0.42, 1.48, -1.00, 0.22, 0.32],
+          [leg.side * 0.42, 1.14, -1.16, 0.14, 0.20],
+          [leg.side * 0.42, 0.86, -1.26, 0.095, 0.11],
+          [leg.side * 0.42, 0.52, -1.20, 0.07, 0.078],
+          [leg.side * 0.42, 0.24, -1.14, 0.066, 0.072],
+        ],
+        { seg: 10, cap0: false, crease: 60 },
+      );
+    }
+
+    // 腕踝后挑冰晶距毛
+    m.bone(leg.lower).paint(MANE_ICE, { c2: MANE_TIP, glow: 0.18, glow2: 0.45, gloss: 0.9, mat: K.crystal });
+    for (let k = 0; k < 2; k++) {
+      m.g(pt(leg.rx, 0.30 - k * 0.05, leg.rz - 0.06, -34, 0, leg.side * 8), () => {
+        m.crystal(0.042, 0.24 - k * 0.05, 4, 0.4, 0.18);
+      });
+    }
+
+    // 坚硬马蹄
+    m.bone(leg.foot).paint(HOOF_DARK, { c2: 0x3b5870, gloss: 0.62, mat: K.metal });
+    m.lathe(
+      [
+        [0, 0.115, 0.138, leg.rx, leg.rz + 0.032],
+        [0.10, 0.105, 0.122, leg.rx, leg.rz + 0.022],
+        [0.21, 0.082, 0.09, leg.rx, leg.rz + 0.005],
+      ],
+      { seg: 10, crease: 28 },
+    );
+  }
+
+  // 6. 飘逸冰蓝雪白三骨长马尾（尾根高拱如虹，末梢拂踝）
+  const tailBind = Di(rig, [tail0, tail1, tail2], 0.55);
+  m.bind(tailBind).paint(COAT_WHITE, {
+    c2: MANE_ICE,
+    glow: 0.08,
+    glow2: 0.28,
+    by: (_x: number, y: number) => clamp01((1.6 - y) * 1.15),
+    ...furOpts,
+  });
+  m.tube(
+    [
+      [0, 1.60, -1.44, 0.085, 0.08],
+      [0, 1.50, -1.72, 0.16, 0.15],
+      [0, 1.18, -1.86, 0.21, 0.19],
+      [0, 0.78, -1.92, 0.17, 0.16],
+      [0, 0.42, -1.98, 0.06, 0.055],
+    ],
+    {
+      seg: 10,
+      crease: 56,
+      shape: (ang: number, segIdx: number) => (segIdx > 0 && segIdx < 4 ? 1 + 0.22 * Math.sin(ang * 3 + segIdx) : 1),
+    },
+  );
+
+  m.bakeGrounding(2.85, 0.65, 0.36);
+
+  const blend = (_prev: unknown, next: string) => (next === 'attack' ? 0.08 : 0.16);
+  const animate = (pose: MonsterPose, st: MonsterAnimState, out: MonsterAnimOut) => {
+    const T = st.time + st.seed * 9;
+    const hit = Jo ? Jo(st.hitT) : 0;
+    const spawnS = st.spawnT >= 0 ? easeOutCub(clamp01(st.spawnT / 1.0)) : 1;
+    const breath = Math.sin(T * 2.1);
+
+    pose.scale(lm.pelvis, spawnS);
+    pose.pos(lm.pelvis, 0, breath * 0.025, 0);
+    pose.rot(lm.chest, breath * 1.8 - hit * 9, 0, 0);
+    pose.rot(lm.head, breath * 2.2, Math.sin(T * 1.1) * 4, 0);
+    pose.rot(earL, 4 + Math.sin(T * 3.1) * 5, 0, 0);
+    pose.rot(earR, 4 + Math.cos(T * 2.7) * 5, 0, 0);
+    pose.rot(tail0, 6 + Math.sin(T * 2.2) * 5, Math.cos(T * 1.6) * 8, 0);
+    pose.rot(tail1, Math.sin(T * 2.2 - 0.8) * 10, Math.cos(T * 1.6 - 0.6) * 10, 0);
+    pose.rot(tail2, Math.sin(T * 2.2 - 1.5) * 14, Math.cos(T * 1.6 - 1.2) * 12, 0);
+
+    if (st.anim === 'move') {
+      Im(lm, pose, st.stride, { style: 'trot', stride: 1.95, lift: 0.36, bob: 0.06, pitch: 2.5, sway: 2.2, roll: 1.8, curl: 38 });
+      pose.rot(lm.head, -6 + Math.sin(st.stride * Math.PI * 4) * 3, 0, 0);
+      pose.add(tail0, 12, Math.sin(st.stride * Math.PI * 2) * 10, 0);
+    } else if (st.anim === 'attack') {
+      const p = st.p;
+      const wind = smoothStep(0, 0.32, p);
+      const stomp = segProg(p, 0.32, 0.64);
+      const rear = wind * (1 - stomp);
+      const smash = Math.sin(stomp * Math.PI);
+      V1(lm, pose, rear * 0.72, 38, 0.22);
+      const f0 = lm.legs[0];
+      const f1 = lm.legs[1];
+      Ds(lm, pose, 0, f0.rx, f0.ry + rear * 0.72, f0.rz + rear * 0.24 - smash * 0.18, -26 * rear);
+      Ds(lm, pose, 1, f1.rx, f1.ry + rear * 0.86, f1.rz + rear * 0.32 - smash * 0.18, -32 * rear);
+      pose.rot(lm.head, 16 * rear - 14 * smash, 0, 0);
+      out.glow = 1.25;
+    } else if (st.anim === 'dead') {
+      const d = clamp01(st.t / 1.5);
+      pose.pos(lm.pelvis, 0, -0.72 * d * d, 0);
+      pose.rot(lm.pelvis, 75 * d * d, 0, 18 * d);
+    }
+
+    if (hit > 0.01) {
+      out.tint = hit * 0.45;
+      out.tintColor = 0xa8f0ff;
+    }
+  };
+
+  return {
+    key: 'monster:frost_golem',
+    geometry: m.build(),
+    rig,
+    height: 2.85,
+    radius: 1.35,
+    scale: 1,
+    stride: 2.2,
+    triangles: m.triangleCount,
+    deathDur: 1.8,
+    spawnDur: 1.05,
+    outline: 1.5,
+    attach: {
+      chest: { joint: lm.chest, x: 0, y: 0.2, z: 0.2 },
+      head: { joint: lm.head, x: 0, y: 0.18, z: 0.28 },
+      muzzle: { joint: lm.head, x: 0, y: -0.18, z: 0.56 },
+      weapon: { joint: lm.legs[0].foot, x: 0, y: 0, z: 0.24 },
+      tail: { joint: tail1, x: 0, y: -0.2, z: -0.15 },
     },
     blend,
     animate,

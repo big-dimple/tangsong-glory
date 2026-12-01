@@ -3,7 +3,7 @@
  *
  *   1. glimwing    （执政官 · 白球）：通透白蓝与星灵紫交织的高速粒子漩涡 + 暗青衬底衬托内部暗影战躯 + 细锐电弧
  *   2. mossback    （暗黑执政官 · 红球）：低绿通道高饱和纯正猩红（防止 AgX 偏黄偏粉）深渊粒子风暴 + 暗影红瞳星灵剪影 + 赤电弧
- *   3. frost_golem （九色玄鹿 · 蓝 Buff）：环绕敦煌天青玉轮与鹿角灵珠升腾的雪白冰蓝灵气微粒
+ *   3. frost_golem （霜鬃天马 · 蓝 Buff）：环绕马蹄与冰蓝霜鬃升腾的雪白冰蓝灵气微粒
  *   4. ember_golem （九喇嘛 · 红 Buff）：脊背与九尾上涌的赤橙尾兽查克拉烈焰星火
  */
 
@@ -685,26 +685,26 @@ function createArchonAuraEntry(
   };
 }
 
-function createSacredDeerAuraEntry(api: MonsterAuraApi, unitId: number, disposables: AuraDisposable[]) {
+function createFrostHorseAuraEntry(api: MonsterAuraApi, unitId: number, disposables: AuraDisposable[]) {
   const { Ji, K7, Bn, On, An } = api;
   const root = new Ji();
-  root.name = `monster-aura-deer-${unitId}`;
+  root.name = `monster-aura-horse-${unitId}`;
   root.frustumCulled = false;
 
-  const count = 48;
+  const count = 56;
   const rnd = mulberry32(unitId * 523 + 41);
   const pos = new Float32Array(count * 3);
   const params = new Float32Array(count * 4);
   const style = new Float32Array(count * 4);
   for (let i = 0; i < count; i++) {
     params[i * 4] = rnd();
-    params[i * 4 + 1] = 0.45 + rnd() * 0.72;
+    params[i * 4 + 1] = 0.42 + rnd() * 0.78;
     params[i * 4 + 2] = rnd() * TAU;
-    params[i * 4 + 3] = 0.24 + rnd() * 0.28;
+    params[i * 4 + 3] = 0.28 + rnd() * 0.34;
 
-    style[i * 4] = 0.16 + rnd() * 0.16;
-    style[i * 4 + 1] = 1.65 + rnd() * 1.1;
-    style[i * 4 + 2] = 0.18 + rnd() * 0.2;
+    style[i * 4] = 0.16 + rnd() * 0.18;
+    style[i * 4 + 1] = 1.85 + rnd() * 1.15;
+    style[i * 4 + 2] = 0.22 + rnd() * 0.22;
     style[i * 4 + 3] = rnd();
   }
 
@@ -717,11 +717,11 @@ function createSacredDeerAuraEntry(api: MonsterAuraApi, unitId: number, disposab
     uTime: { value: 0 },
     uPixelScale: { value: 520 },
     uColorA: { value: [0.95, 1.25, 1.6] },
-    uColorB: { value: [0.32, 0.96, 1.38] },
-    uOpacity: { value: 0.54 },
+    uColorB: { value: [0.28, 0.92, 1.42] },
+    uOpacity: { value: 0.56 },
   };
   const mat = new An({
-    name: 'SacredDeerFrostMotes',
+    name: 'FrostHorseFrostMotes',
     uniforms,
     vertexShader: MOTE_VERT,
     fragmentShader: MOTE_FRAG,
@@ -730,7 +730,7 @@ function createSacredDeerAuraEntry(api: MonsterAuraApi, unitId: number, disposab
     blending: ADDITIVE_BLENDING,
   });
   const pts = new K7(geo, mat);
-  pts.position.set(0, 1.15, 0.05);
+  pts.position.set(0, 0.25, 0.08);
   pts.frustumCulled = false;
   pts.renderOrder = 5;
   root.add(pts);
@@ -741,7 +741,7 @@ function createSacredDeerAuraEntry(api: MonsterAuraApi, unitId: number, disposab
     update(time: number, _dt: number, pixelScale: number, lowQ: boolean, anim?: string) {
       uniforms.uTime.value = time;
       uniforms.uPixelScale.value = pixelScale;
-      uniforms.uOpacity.value = (lowQ ? 0.34 : 0.54) * (anim === 'attack' ? 1.25 : 1.0);
+      uniforms.uOpacity.value = (lowQ ? 0.34 : 0.56) * (anim === 'attack' ? 1.25 : 1.0);
     },
   };
 }
@@ -871,7 +871,7 @@ export function createMonsterAuras(api: MonsterAuraApi) {
             mType === 'glimwing' || mType === 'mossback'
               ? createArchonAuraEntry(api, mType, u.id, darkBackdropTex, disposables)
               : mType === 'frost_golem'
-                ? createSacredDeerAuraEntry(api, u.id, disposables)
+                ? createFrostHorseAuraEntry(api, u.id, disposables)
                 : createKuramaChakraEntry(api, u.id, disposables);
           entry = { ...built, seenTick: tickSeq };
           entries.set(u.id, entry);

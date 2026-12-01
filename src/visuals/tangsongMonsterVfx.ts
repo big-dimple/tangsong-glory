@@ -231,7 +231,7 @@ export function playMonsterAttackVfx(
       }
 
       case 'frost_golem': {
-        // 九色玄鹿（蓝buff）：「太阴碧玉霜轮」——雪白冰蓝月弧斩 + 寒雾灵点
+        // 霜鬃天马（蓝buff）：「踏霜奔雷」——前蹄腾踏冰蓝震波 + 霜雪结晶四散
         const lunarWhite = Lt(0xf2fbff);
         const jadeCyan = Lt(0x66e8ff);
         const deepIce = Lt(0x18425e);
