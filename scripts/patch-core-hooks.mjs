@@ -777,7 +777,7 @@ const patches = [
   ],
   [
     'c.ground>0&&(l.decal<0&&(l.decal=e.decals.hold(Xt.glow,.08)),e.decals.at(l.decal).at(f,d).radius(c.ground).params(1.5).color(l.colors.glow,.9,.8).under(W.black,0))',
-    '(c.ground>0||l.colors.threat)&&(l.decal<0&&(l.decal=e.decals.hold(l.colors.threat?.type??Xt.glow,.08)),l.colors.threat?e.decals.at(l.decal).at(f,d).y(.085).radius(l.colors.threat.quad).rot(Math.atan2(l.dz,l.dx)).params(l.colors.threat.edge).color(W.red,1.7,1).under(W.shadow,.75):e.decals.at(l.decal).at(f,d).radius(c.ground).params(1.5).color(l.colors.glow,.9,.8).under(W.black,0))',
+    '(c.ground>0||l.colors.threat)&&(l.decal<0&&(l.decal=e.decals.hold(l.colors.threat?.type??Xt.glow,.08)),l.colors.threat?e.decals.at(l.decal).at(f,d).y(.085).radius(l.colors.threat.quad).rot(Math.atan2(l.dz,l.dx)).params(l.colors.threat.edge).color(W.red,1.7,1).under(W.shadow,.75).xray():e.decals.at(l.decal).at(f,d).radius(c.ground).params(1.5).color(l.colors.glow,.9,.8).under(W.black,0))',
     '(c.ground>0||l.colors.threat>0)&&(l.decal<0&&(l.decal=e.decals.hold(Xt.glow,.08)),l.colors.threat>0?e.decals.at(l.decal).at(f,d).radius(Math.max(.9,l.colors.threat*1.3)).params(1.1).color(W.red,1.7,.95).under(W.redDeep,.5):e.decals.at(l.decal).at(f,d).radius(c.ground).params(1.5).color(l.colors.glow,.9,.8).under(W.black,0))',
   ],
   [
