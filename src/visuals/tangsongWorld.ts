@@ -44,7 +44,7 @@ export const TANGSONG_PALETTE = {
     plaza: 0x8f856f,
   },
   player: {
-    main: 0xdea93c,
+    main: 0x58d83e,
     light: 0xfff3be,
     dark: 0x6b4a14,
     glow: 0xffd46b,

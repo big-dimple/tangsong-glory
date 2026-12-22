@@ -501,6 +501,7 @@ const patches = [
   ],
   [
     'case"levelUp":{if(this.hidden(s.unit(o.unitId),a))break;const r=this.spawn(o.unitId,s,0,0,Al.gold,"",1,1,!1);r&&(r.sprite=this.text.get(`升级 Lv.${o.level}`,17,"#ffe58a","rgba(60,34,0,0.95)",800),r.life=1.5,r.oy-=34);break}}}',
+    'case"levelUp":{if(this.hidden(s.unit(o.unitId),a))break;const r=this.spawn(o.unitId,s,0,0,Al.gold,"",1,1,!1);r&&(r.sprite=this.text.get(`升级 Lv.${o.level}`,17,"#ffe58a","rgba(60,34,0,0.95)",800),r.life=1.5,r.oy-=34);break}case"fx":{if((o.key==="cc_impact"||o.key==="skill_spectacle")&&o.cc&&o.targetId!==void 0){const _u=s.unit(o.targetId);if(_u&&!this.hidden(_u,a)){const _cp=tsConfig.impact?.getCcPopup?.(o.cc);if(_cp){const _r=this.spawn(o.targetId,s,o.pos?.x??0,o.pos?.y??0,Al.gold,"",o.unitId===a||o.targetId===a?1.08:.72,o.unitId===a||o.targetId===a?1:.72,!1);_r&&(_r.sprite=this.text.get(_cp.text,_cp.size,_cp.color,_cp.stroke,900),_r.life=1.15,_r.oy-=46)}}}else if(o.key==="dew_pickup"&&o.unitId!==void 0){const _du=s.unit(o.unitId);if(_du&&!this.hidden(_du,a)){const _dr=this.spawn(o.unitId,s,o.pos?.x??0,o.pos?.y??0,4,"",1.05,1,!1);_dr&&(_dr.sprite=this.text.get(o.stolen?"抢夺甘露！":"甘露回春",16,"#68ffb5","rgba(6,44,24,0.95)",900),_dr.life=1.1,_dr.oy-=42)}}break}}}',
     'case"levelUp":{if(this.hidden(s.unit(o.unitId),a))break;const r=this.spawn(o.unitId,s,0,0,Al.gold,"",1,1,!1);r&&(r.sprite=this.text.get(`升级 Lv.${o.level}`,17,"#ffe58a","rgba(60,34,0,0.95)",800),r.life=1.5,r.oy-=34);break}case"fx":{if((o.key==="cc_impact"||o.key==="skill_spectacle")&&o.cc&&o.targetId!==void 0){const _u=s.unit(o.targetId);if(_u&&!this.hidden(_u,a)){const _cp=tsConfig.impact?.getCcPopup?.(o.cc);if(_cp){const _r=this.spawn(o.targetId,s,o.pos?.x??0,o.pos?.y??0,Al.gold,"",1.08,1,!1);_r&&(_r.sprite=this.text.get(_cp.text,_cp.size,_cp.color,_cp.stroke,900),_r.life=1.15,_r.oy-=46)}}}else if(o.key==="dew_pickup"&&o.unitId!==void 0){const _du=s.unit(o.unitId);if(_du&&!this.hidden(_du,a)){const _dr=this.spawn(o.unitId,s,o.pos?.x??0,o.pos?.y??0,4,"",1.05,1,!1);_dr&&(_dr.sprite=this.text.get(o.stolen?"抢夺甘露！":"甘露回春",16,"#68ffb5","rgba(6,44,24,0.95)",900),_dr.life=1.1,_dr.oy-=42)}}break}}}',
     'case"levelUp":{if(this.hidden(s.unit(o.unitId),a))break;const r=this.spawn(o.unitId,s,0,0,Al.gold,"",1,1,!1);r&&(r.sprite=this.text.get(`升级 Lv.${o.level}`,17,"#ffe58a","rgba(60,34,0,0.95)",800),r.life=1.5,r.oy-=34);break}case"fx":{if((o.key==="cc_impact"||o.key==="skill_spectacle")&&o.cc&&o.targetId!==void 0){const _u=s.unit(o.targetId);if(_u&&!this.hidden(_u,a)){const _cp=tsConfig.impact?.getCcPopup?.(o.cc);if(_cp){const _r=this.spawn(o.targetId,s,o.pos?.x??0,o.pos?.y??0,Al.gold,"",1.08,1,!1);_r&&(_r.sprite=this.text.get(_cp.text,_cp.size,_cp.color,_cp.stroke,900),_r.life=1.15,_r.oy-=46)}}}break}}}',
   ],
@@ -744,6 +745,67 @@ const patches = [
   [
     'case"glimwing":{const a=n.particles.use(Mt.glint).tint(W.amber,W.moth);for(let o=0;o<n.n(16);o++)a.orbit(t,3.5-o*.15,e,1.6-o*.06,.2,o*.7,3,-1.5,.9,.3,.08,o*.05);break}',
     'case"glimwing":{const a=n.particles.use(Mt.glint).tint(Lt(0xf2fcff),Lt(0x88e6ff));for(let o=0;o<n.n(16);o++)a.orbit(t,3.5-o*.15,e,1.6-o*.06,.2,o*.7,3,-1.5,.9,.3,.08,o*.05);break}',
+  ],
+  // K33 团战敌我读图：装饰贴花按敌我退后、敌方弹道朱红、团战时目标提示让位、旁人控制飘字缩小（规则见 src/visuals/teamRead.ts）
+  [
+    'color(t,e=1,s=1){const i=this.sys.data',
+    'color(t,e=1,s=1){const q=tsConfig.teamRead?.ornament(this.sys.side??0,this.sys.data[this.slot*mr+6],t,s,W.red);q&&(t=q,s=q.a);const i=this.sys.data',
+  ],
+  [
+    'after(t,e){this.timers.push({at:this.now+t,fn:e})}',
+    'after(t,e){this.timers.push({at:this.now+t,fn:e,side:this.decals.side})}',
+  ],
+  [
+    'c.at<=s?c.fn():i[o++]=c',
+    'c.at<=s?(this.decals.side=c.side,c.fn(),this.decals.side=0):i[o++]=c',
+  ],
+  [
+    'track(t,e,s,i){this.trackers.push({unitId:t,',
+    'track(t,e,s,i){this.trackers.push({side:this.decals.side,unitId:t,',
+  ],
+  [
+    'd&&c.fn(this.a,f>1?1:f,e),!d||f>=1?c.end?.():a[o++]=c',
+    'this.decals.side=c.side,d&&c.fn(this.a,f>1?1:f,e),!d||f>=1?c.end?.():a[o++]=c,this.decals.side=0',
+  ],
+  [
+    'handleEvents(y,v){u(v);for(const _ of y)p(_,v)}',
+    'handleEvents(y,v){u(v);for(const _ of y)t.decals.side=tsConfig.teamRead?.eventSide(_,o.playerId,o.playerTeam)??0,p(_,v);t.decals.side=0}',
+  ],
+  [
+    'c.halo*(.9+.1*Math.sin(l.age*40)),0,l.colors.glow,1.25,.8,.5)',
+    'c.halo*(.9+.1*Math.sin(l.age*40)),0,l.colors.halo??l.colors.glow,1.25,.8,.5)',
+  ],
+  [
+    'c.ground>0&&(l.decal<0&&(l.decal=e.decals.hold(Xt.glow,.08)),e.decals.at(l.decal).at(f,d).radius(c.ground).params(1.5).color(l.colors.glow,.9,.8).under(W.black,0))',
+    '(c.ground>0||l.colors.threat>0)&&(l.decal<0&&(l.decal=e.decals.hold(Xt.glow,.08)),l.colors.threat>0?e.decals.at(l.decal).at(f,d).radius(Math.max(.9,l.colors.threat*1.3)).params(1.1).color(W.red,1.7,.95).under(W.redDeep,.5):e.decals.at(l.decal).at(f,d).radius(c.ground).params(1.5).color(l.colors.glow,.9,.8).under(W.black,0))',
+  ],
+  [
+    'create(t){const e=this.k,s=Bb[t.visual],_oh=e.anchor(t.ownerId)?e.a.unit?.heroId:void 0,i=s.colors(t.team,_oh),',
+    'create(t,pt){const e=this.k,s=Bb[t.visual],_oh=e.anchor(t.ownerId)?e.a.unit?.heroId:void 0,sc=s.colors(t.team,_oh),i=tsConfig.teamRead?.projectileColors(t,sc,pt,W.red,W.redDeep)??sc,',
+  ],
+  [
+    'l||(l=this.create(r),this.views.set(r.id,l)',
+    'l||(l=this.create(r,t.playerTeam),l.side=tsConfig.teamRead?.side(r.team,r.ownerId===t.state.playerId,t.playerTeam)??0,this.views.set(r.id,l)',
+  ],
+  [
+    'handle(t,e,s){const i=this.k,a=this.views.get(t.id),o=Bb[t.visual],',
+    'handle(t,e,s){const i=this.k,a=this.views.get(t.id),o=(i.decals.side=a?.side??0,Bb[t.visual]),',
+  ],
+  [
+    'o||(o=this.make(a,t),this.views.set(a.id,o),this.list.push(o),o.def.create(e,o)),o.seen=s,this.sync(o,a,t),o.def.update(e,o,t.dt)}',
+    'o||(o=this.make(a,t),this.views.set(a.id,o),this.list.push(o),e.decals.side=o.side,o.def.create(e,o)),o.seen=s,this.sync(o,a,t),e.decals.side=o.side,o.def.update(e,o,t.dt),e.decals.side=0}',
+  ],
+  [
+    'mine:t.ownerId===e.state.playerId,age:t.age,t:0,',
+    'mine:t.ownerId===e.state.playerId,side:tsConfig.teamRead?.side(t.team,t.ownerId===e.state.playerId,e.playerTeam)??0,age:t.age,t:0,',
+  ],
+  [
+    'o.seen!==s&&(this.release(o,o.age>=o.duration-.12)',
+    'o.seen!==s&&(e.decals.side=o.side,this.release(o,o.age>=o.duration-.12),e.decals.side=0',
+  ],
+  [
+    'o.render(F?p.current:null)',
+    'o.render(F&&(p.current?.tone==="warn"||!tsConfig.teamRead?.inTeamfight(E,A))?p.current:null)',
   ],
 ];
 

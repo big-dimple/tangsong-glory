@@ -111,6 +111,7 @@ import {
 import { TANGSONG_COMBAT_FEEL } from './config/combatFeel';
 import { createBattleViewDrag } from './ui/battleViewDrag';
 import { mountTeamCommands, teamTactics, type TeamState } from './engine/teamTactics';
+import { TEAM_READ_API } from './visuals/teamRead';
 import { hasTeamSight, teamVision } from './visuals/teamVision';
 import { RenderResolution } from './visuals/renderResolution';
 import { beginEntryShot, filmFrame, patchFinalShader, pulseUltExposure } from './visuals/tangsongFilm';
@@ -487,6 +488,7 @@ bootTangSongGlory({
   createBattleViewDrag,
   RenderResolution,
   hasTeamSight,
+  teamRead: TEAM_READ_API,
   teamVision,
   getSkillIcon,
   getSummonerIcon,
