@@ -4,6 +4,7 @@
  * 1. fiRune (Xt.rune, type 3.5..4.5): 唐宋八卦太极莲花法阵（八角爻象 + 金边回纹 + 八瓣莲心）
  * 2. fiStar (Xt.star, type 10.5..11.5): 盛唐宝相花印（多瓣仰覆莲瓣 + 珠璧双环，消灭西式锐角五芒星）
  * 3. fiSigil (Xt.sigil, type 14.5..15.5): 寒梅六瓣纹 / 三焰纹 / 大宋如意云头金轮 / 盘龙鳞纹
+ * 4. 锋印 (type 22，随 fiSigil 注入): 敌方技能弹道的地面投影，实线外缘 = 真实碰撞半径
  */
 
 export const TANGSONG_VFX_SHADERS = {
@@ -68,7 +69,19 @@ export const TANGSONG_VFX_SHADERS = {
     cov = (fill * 0.36 + outline * 0.48 + innerRing * 0.3) * fade * inside;
   } else if (type < 12.5) {`,
 
-  fiSigil: `} else if (type < 15.5) {
+  fiSigil: `} else if (type > 21.5) {
+    // ── 锋印：p0 = 碰撞半径在四边形里的位置。实线贴着碰撞圆内侧，圈内压暗托出锋尖，圈外只有淡光与一线暗边；亮线配暗底，去色后仍读得出 ──
+    float d = r - p0;
+    float w = max(0.04, aa * 0.75);
+    float inside = 1.0 - smoothstep(-aa, aa, d);
+    float rim = band(d + w, w, aa) * inside;
+    float tip = band(p.x + abs(p.y) * 0.9 - p0 * 0.42, 0.045, aa * 0.8) * (1.0 - smoothstep(-0.2, -0.14, d));
+    float glow = exp(-pow(max(d, 0.0) / (1.0 - p0) * 2.4, 2.0)) * (1.0 - inside);
+    fil = inside * 0.16;
+    e = rim * 1.3 + tip * 0.9 + glow * 0.22;
+    hot = rim * 2.2 + tip * 1.2;
+    cov = inside * 0.62 + band(d - 0.03, 0.03, 0.03) * 0.75;
+  } else if (type < 15.5) {
     // ── 唐宋四象吉纹细环：寒梅六出 / 三昧离火 / 大宋如意云头 / 盘龙金鳞 ──
     float pat = floor(p0 + 0.5);
     float unfold = persist > 0.5 ? 1.0 : 1.0 - pow(1.0 - min(1.0, t * 3.0), 3.0);

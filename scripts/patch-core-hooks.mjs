@@ -777,6 +777,7 @@ const patches = [
   ],
   [
     'c.ground>0&&(l.decal<0&&(l.decal=e.decals.hold(Xt.glow,.08)),e.decals.at(l.decal).at(f,d).radius(c.ground).params(1.5).color(l.colors.glow,.9,.8).under(W.black,0))',
+    '(c.ground>0||l.colors.threat)&&(l.decal<0&&(l.decal=e.decals.hold(l.colors.threat?.type??Xt.glow,.08)),l.colors.threat?e.decals.at(l.decal).at(f,d).y(.085).radius(l.colors.threat.quad).rot(Math.atan2(l.dz,l.dx)).params(l.colors.threat.edge).color(W.red,1.7,1).under(W.shadow,.75):e.decals.at(l.decal).at(f,d).radius(c.ground).params(1.5).color(l.colors.glow,.9,.8).under(W.black,0))',
     '(c.ground>0||l.colors.threat>0)&&(l.decal<0&&(l.decal=e.decals.hold(Xt.glow,.08)),l.colors.threat>0?e.decals.at(l.decal).at(f,d).radius(Math.max(.9,l.colors.threat*1.3)).params(1.1).color(W.red,1.7,.95).under(W.redDeep,.5):e.decals.at(l.decal).at(f,d).radius(c.ground).params(1.5).color(l.colors.glow,.9,.8).under(W.black,0))',
   ],
   [
@@ -806,6 +807,63 @@ const patches = [
   [
     'o.render(F?p.current:null)',
     'o.render(F&&(p.current?.tone==="warn"||!tsConfig.teamRead?.inTeamfight(E,A))?p.current:null)',
+  ],
+  // K34 边界贴合真实碰撞、线形区分敌我（敌实友虚、敌棱友圆）、顶部血条让位（规则见 src/visuals/teamRead.ts）
+  [
+    'params(t.t)}}',
+    'params(t.t,tsConfig.teamRead?.boundaryDashes(t.hostile)??0)}}',
+  ],
+  [
+    '    float edge = band(r - 0.962, 0.03, aa);',
+    '    float edge = band(r - 0.962, 0.03, aa) * (p1 > 0.5 ? 1.0 - smoothstep(0.26, 0.3, abs(fract(ang / TAU * p1 + now * 0.05) - 0.5)) : 1.0);',
+  ],
+  [
+    '.params(e,s).color(t.hostile?SP:a.edge,t.hostile?1.7:1.4,t.hostile?.95:.85).under(i,.12)',
+    '.params(tsConfig.teamRead?.boundaryDashes(t.hostile,e)??e,s).color(t.hostile?SP:a.edge,t.hostile?1.7:1.4,t.hostile?.95:.85).under(i,t.hostile?.6:.12)',
+  ],
+  [
+    'ring:D.kind==="hero"?D.id===Q.playerId?BO:OO:',
+    'ring:D.kind==="hero"?D.id===Q.playerId?BO:D.team===I?OO:4:',
+  ],
+  [
+    '      float w = style < 2.5 ? 0.055 : 0.07;',
+    '      // 敌方名士：八棱锋形外缘，去掉颜色也能与友方正圆分开\n      if (style > 3.5) { float lobe = abs(fract(atan(q.y, q.x) / 6.2831853 * 8.0) - 0.5) * 2.0; r -= 0.2 * lobe * lobe - 0.04; }\n      float w = style < 2.5 ? 0.055 : 0.07;',
+  ],
+  [
+    'b.u=p,b.bs=g,b.x=k,b.y=M',
+    'b.u=p,b.bs=g,b.x=k,b.y=b.rawY=M,b.anchorY=u.y',
+  ],
+  [
+    'this.declutter(m,r);for(const p of m)',
+    'this.declutter(m,r),tsConfig.teamRead?.settleBars(m,x,r,c);for(const p of m)',
+  ],
+  [
+    't.arc(k,M,m,0,Math.PI*2),t.fillStyle="#0c1428"',
+    'l||e.team===r.playerTeam?t.arc(k,M,m,0,Math.PI*2):(t.moveTo(k,M-m*1.35),t.lineTo(k+m*1.35,M),t.lineTo(k,M+m*1.35),t.lineTo(k-m*1.35,M),t.closePath()),t.fillStyle="#0c1428"',
+  ],
+  [
+    '      if (style > 2.5) {\n        // 玩家',
+    '      if (style > 2.5 && style < 3.5) {\n        // 玩家',
+  ],
+  [
+    '    float a = saturate(ring + fill) * vCol.a;\n    alpha = a;\n    col = vCol.rgb * (0.85 + 0.6 * ring);',
+    '    // 敌方棱边外压一线墨色：明暗差去色后仍在\n    float shade = style > 3.5 ? (1.0 - smoothstep(0.03, 0.03 + aa, abs(r - 1.04))) * 0.7 * vCol.a : 0.0;\n    float a = saturate(ring + fill) * vCol.a;\n    alpha = max(a, shade);\n    col = vCol.rgb * (0.85 + 0.6 * ring) * (a / max(alpha, 1e-4));',
+  ],
+  [
+    'class Dz{k;pointer=-1;',
+    'class Dz{k;hurt=-1;pointer=-1;',
+  ],
+  [
+    'o=this.enabled&&e.anchor(i.playerId)&&e.a.unit&&e.a.unit.alive?e.a.unit:null;if(!o){this.drop("pointer"),',
+    'o=this.enabled&&e.anchor(i.playerId)&&e.a.unit&&e.a.unit.alive?e.a.unit:null;if(!o){this.drop("hurt"),this.drop("pointer"),',
+  ],
+  [
+    '.color(Rz,1.5,.9).under(W.shadow,.35);let u=!1;',
+    '.color(Rz,1.5,.9).under(W.shadow,.35);const hr=tsConfig.teamRead?.hurtRing(i.projectiles,o)??0;hr>0?(this.hurt<0&&(this.hurt=s.hold(Xt.range,.08)),s.at(this.hurt).at(r,c).y(.09).radius(hr).params(tsConfig.teamRead.HURT_LINE).color(W.white,1.5,1).under(W.shadow,.6).xray()):this.drop("hurt");let u=!1;',
+  ],
+  [
+    'reset(){this.pointer=-1,this.lock=-1,this.warn=-1,this.towers.length=0}dispose(){this.drop("pointer"),',
+    'reset(){this.hurt=-1,this.pointer=-1,this.lock=-1,this.warn=-1,this.towers.length=0}dispose(){this.drop("hurt"),this.drop("pointer"),',
   ],
 ];
 
